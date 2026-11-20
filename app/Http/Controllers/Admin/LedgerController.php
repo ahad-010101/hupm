@@ -152,6 +152,13 @@ class LedgerController extends Controller
     {
         // Both payers, interleaved by date, each row labelled — colour alone is
         // never the signal (UI §9).
+        //
+        // Ordered OLDEST FIRST, and it has to stay that way: the running balance
+        // below is accumulated in this order. Sorting the query descending to get
+        // a newest-first screen would compute it backwards, and the Balance
+        // column would read as nonsense — the bottom row showing the account
+        // balance and the top row showing one entry's amount. It would look
+        // right. The reversal happens to the output instead, at the end.
         $entries = LedgerEntry::query()
             ->where('tenant_id', $tenant->id)
             ->with('reversal:id,reverses_entry_id')
@@ -162,7 +169,7 @@ class LedgerController extends Controller
         [$byCharge, $byPayment] = $this->allocationsFor($tenant);
         $running = ['tenant' => Money::zero(), 'housing_authority' => Money::zero()];
 
-        return $entries->map(function (LedgerEntry $entry) use (&$running, $byCharge, $byPayment) {
+        $rows = $entries->map(function (LedgerEntry $entry) use (&$running, $byCharge, $byPayment) {
             if ($entry->affectsBalance()) {
                 $running[$entry->payer] = $running[$entry->payer]->plus($entry->amount);
             }
@@ -188,6 +195,12 @@ class LedgerController extends Controller
                 ...$this->allocationFieldsFor($entry, $byCharge, $byPayment),
             ];
         })->all();
+
+        // Newest first on screen. A tenant with three years of history opened on
+        // its oldest row is a scroll before you learn anything, and the figure
+        // somebody wants on arrival — the current balance — is now the Balance on
+        // the top row rather than the bottom.
+        return array_reverse($rows);
     }
 
     /**

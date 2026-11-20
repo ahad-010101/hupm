@@ -147,6 +147,19 @@ export default function Show({
         <AdminLayout header={`Ledger — ${tenant.name}`}>
             <Head title={`Ledger — ${tenant.name}`} />
 
+            {/* The house pattern puts this at the foot of the page
+                (Admin/Maintenance/Show), which works for a page you can see the
+                end of. A ledger runs to hundreds of rows, so a link down there is
+                unreachable by the people who need it. The same link also sits in
+                the Property card below, where it reads as part of the address —
+                a different moment from wanting to leave. */}
+            <Link
+                href={`/admin/tenants/${tenant.id}`}
+                className="mb-4 inline-block text-base underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            >
+                Back to {tenant.name}
+            </Link>
+
             {flash.status && <Alert tone="success" className="mb-4">{flash.status}</Alert>}
 
             <div className="mb-6 grid gap-4 sm:grid-cols-3">
