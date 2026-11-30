@@ -267,6 +267,24 @@ it('deletes an application permanently only when its reference is typed', functi
         ->and($audit)->not->toContain('Denise');
 });
 
+it('offers deletion at every status, so a test or duplicate need not be declined first', function () {
+    // Client, 30 Nov: the option was hidden until a decision was recorded.
+    $application = Fx::submitted();
+
+    $this->actingAs($this->admin)->get("/admin/applications/{$application->id}")->assertOk();
+
+    expect(file_get_contents(resource_path('js/Pages/Admin/Applications/Show.jsx')))
+        ->not->toContain("['declined', 'withdrawn'].includes(a.status)");
+
+    $this->actingAs($this->admin)
+        ->delete("/admin/applications/{$application->id}", [
+            'confirm_reference' => $application->reference, 'reason' => 'Duplicate submission.',
+        ])
+        ->assertRedirect('/admin/applications');
+
+    expect(RentalApplication::whereKey($application->id)->exists())->toBeFalse();
+});
+
 it('keeps everybody but an admin out', function (string $role) {
     $application = Fx::submitted();
     $user = User::factory()->create(['role' => $role]);

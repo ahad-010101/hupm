@@ -256,6 +256,12 @@ export default function Show({ application: a, answers, labels, documents, downl
                     >
                         Download application (ZIP)
                     </a>
+                    <a
+                        href="#delete-application"
+                        className="inline-flex min-h-touch items-center rounded-md border border-overdue-border bg-white px-4 text-base font-medium text-overdue-fg hover:bg-overdue-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                    >
+                        Delete application…
+                    </a>
                 </div>
                 <p className="mt-2 text-sm text-gray-600">
                     The download holds a PDF of every answer and all the uploaded documents. The Social Security number
@@ -422,63 +428,68 @@ export default function Show({ application: a, answers, labels, documents, downl
                 />
             </div>
 
-            {/* Permanent deletion — the only way an application is removed. */}
-            {['declined', 'withdrawn'].includes(a.status) && (
-                <section className="mt-8 rounded-lg border border-overdue-border bg-white p-4" aria-label="Delete permanently">
-                    <h2 className="text-lg font-semibold text-overdue-fg">Delete permanently</h2>
-                    <p className="mt-1 text-base text-gray-700">
-                        Deletes this application, its Social Security number and every uploaded document. It cannot be
-                        undone. Only the reference and your reason are kept in the audit log.
-                    </p>
-                    <form
-                        onSubmit={(ev) => {
-                            ev.preventDefault();
-                            remove.delete(`/admin/applications/${a.id}`);
-                        }}
-                        className="mt-3 grid gap-3 sm:max-w-md"
+            {/* Permanent deletion — the only way an application is removed. Offered
+                at every status (client, 30 Nov): a test, a duplicate or a spam
+                submission should not have to be declined first. */}
+            <section
+                id="delete-application"
+                className="mt-8 scroll-mt-4 rounded-lg border border-overdue-border bg-white p-4"
+                aria-label="Delete permanently"
+            >
+                <h2 className="text-lg font-semibold text-overdue-fg">Delete permanently</h2>
+                <p className="mt-1 text-base text-gray-700">
+                    Deletes this application, its Social Security number and every uploaded document. It cannot be
+                    undone. Only the reference and your reason are kept in the audit log.
+                    {a.tenant && ' The tenant record made from it is not affected.'}
+                </p>
+                <form
+                    onSubmit={(ev) => {
+                        ev.preventDefault();
+                        remove.delete(`/admin/applications/${a.id}`);
+                    }}
+                    className="mt-3 grid gap-3 sm:max-w-md"
+                >
+                    <div>
+                        <label htmlFor="del-reason" className="block text-base font-medium">
+                            Reason
+                        </label>
+                        <input
+                            id="del-reason"
+                            value={remove.data.reason}
+                            onChange={(ev) => remove.setData('reason', ev.target.value)}
+                            maxLength={500}
+                            className="mt-1 block min-h-touch w-full rounded-md border-gray-300 text-base"
+                        />
+                        {remove.errors.reason && <p className="mt-1 text-overdue-fg">{remove.errors.reason}</p>}
+                    </div>
+                    <div>
+                        <label htmlFor="del-confirm" className="block text-base font-medium">
+                            Type {a.reference} to confirm
+                        </label>
+                        <input
+                            id="del-confirm"
+                            value={remove.data.confirm_reference}
+                            onChange={(ev) => remove.setData('confirm_reference', ev.target.value)}
+                            autoComplete="off"
+                            className="mt-1 block min-h-touch w-full rounded-md border-gray-300 text-base"
+                        />
+                        {remove.errors.confirm_reference && (
+                            <p className="mt-1 text-overdue-fg">{remove.errors.confirm_reference}</p>
+                        )}
+                    </div>
+                    <button
+                        type="submit"
+                        disabled={
+                            remove.processing ||
+                            remove.data.confirm_reference.trim().toUpperCase() !== a.reference ||
+                            remove.data.reason.trim().length < 3
+                        }
+                        className="inline-flex min-h-touch items-center justify-center rounded-md bg-overdue-fg px-4 text-base font-semibold text-white disabled:opacity-50"
                     >
-                        <div>
-                            <label htmlFor="del-reason" className="block text-base font-medium">
-                                Reason
-                            </label>
-                            <input
-                                id="del-reason"
-                                value={remove.data.reason}
-                                onChange={(ev) => remove.setData('reason', ev.target.value)}
-                                maxLength={500}
-                                className="mt-1 block min-h-touch w-full rounded-md border-gray-300 text-base"
-                            />
-                            {remove.errors.reason && <p className="mt-1 text-overdue-fg">{remove.errors.reason}</p>}
-                        </div>
-                        <div>
-                            <label htmlFor="del-confirm" className="block text-base font-medium">
-                                Type {a.reference} to confirm
-                            </label>
-                            <input
-                                id="del-confirm"
-                                value={remove.data.confirm_reference}
-                                onChange={(ev) => remove.setData('confirm_reference', ev.target.value)}
-                                autoComplete="off"
-                                className="mt-1 block min-h-touch w-full rounded-md border-gray-300 text-base"
-                            />
-                            {remove.errors.confirm_reference && (
-                                <p className="mt-1 text-overdue-fg">{remove.errors.confirm_reference}</p>
-                            )}
-                        </div>
-                        <button
-                            type="submit"
-                            disabled={
-                                remove.processing ||
-                                remove.data.confirm_reference.trim().toUpperCase() !== a.reference ||
-                                remove.data.reason.trim().length < 3
-                            }
-                            className="inline-flex min-h-touch items-center justify-center rounded-md bg-overdue-fg px-4 text-base font-semibold text-white disabled:opacity-50"
-                        >
-                            Delete permanently
-                        </button>
-                    </form>
-                </section>
-            )}
+                        Delete permanently
+                    </button>
+                </form>
+            </section>
         </AdminLayout>
     );
 }
