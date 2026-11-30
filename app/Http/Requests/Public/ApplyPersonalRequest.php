@@ -13,8 +13,7 @@ class ApplyPersonalRequest extends ApplicationStepRequest
     public function rules(): array
     {
         return [
-            'property_choice' => ['required', 'string', 'max:200'],
-            'property_other' => ['nullable', 'required_if:property_choice,other', 'string', 'max:200'],
+            'property_address' => ['required', 'string', 'max:200'],
             'desired_move_in' => ['required', 'date', 'after_or_equal:today'],
 
             'first_name' => ['required', 'string', 'max:100'],
@@ -66,7 +65,7 @@ class ApplyPersonalRequest extends ApplicationStepRequest
             'date_of_birth.before' => 'Enter your date of birth.',
             'postal_code.regex' => 'Enter a 5-digit ZIP code.',
             'ssn.regex' => 'Enter your Social Security number as 9 digits, such as 123-45-6789.',
-            'property_other.required_if' => 'Tell us which home you are asking about.',
+            'property_address.required' => 'Enter the address of the home you are applying for.',
         ] + parent::messages();
     }
 }

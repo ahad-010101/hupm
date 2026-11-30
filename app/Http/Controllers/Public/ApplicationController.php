@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Public;
 
 use App\Domain\Applications\ApplicationService;
-use App\Domain\Content\PageContent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\ApplyDocumentsRequest;
 use App\Http\Requests\Public\ApplyEmploymentRequest;
@@ -29,8 +28,9 @@ use InvalidArgumentException;
  * somebody can stop to find a pay stub and come back within a week.
  *
  * **Reads no tenant table** (AC-PUB-01, enforced by PublicPagesTest). The
- * property list is the admin-typed listings text, never a query over vacant
- * units (BR-22). An application turns into a tenant only on the admin side.
+ * home applied for is an address the applicant types, never a choice drawn
+ * from vacant units (BR-22). An application turns into a tenant only on the
+ * admin side.
  *
  * Validation lives in one FormRequest per step and the rules about what may be
  * saved in ApplicationService; this class maps fields and moves the applicant
@@ -38,12 +38,8 @@ use InvalidArgumentException;
  */
 class ApplicationController extends Controller
 {
-    /** Phrases the "other" choice so the stored value reads as a sentence. */
-    private const OTHER_PREFIX = 'Other: ';
-
     public function __construct(
         private readonly ApplicationService $applications,
-        private readonly PageContent $content,
     ) {}
 
     public function start(Request $request): View
@@ -79,7 +75,6 @@ class ApplicationController extends Controller
     public function personal(Request $request): View|RedirectResponse
     {
         return $this->step($request, 'personal', fn (RentalApplication $a) => [
-            'properties' => $this->propertyOptions(),
             'storedProperty' => $a->property_choice,
             'hasSsn' => $a->ssn_last4 !== null,
             'maskedSsn' => $a->maskedSsn(),
@@ -90,15 +85,13 @@ class ApplicationController extends Controller
     {
         $data = $request->validated();
 
-        $property = $data['property_choice'] === 'other'
-            ? self::OTHER_PREFIX.trim((string) $data['property_other'])
-            : $data['property_choice'];
-
         $name = trim(implode(' ', array_filter([$data['first_name'], $data['middle_name'] ?? null, $data['last_name']])));
 
         return $this->save($request, 'personal', 'employment',
             plain: [
-                'property_choice' => $property,
+                // Stored in property_choice: the column predates the single
+                // address field and renaming it buys nothing (no data moves).
+                'property_choice' => trim($data['property_address']),
                 'desired_move_in' => $data['desired_move_in'],
                 'applicant_name' => $name,
                 'email' => strtolower(trim($data['email'])),
@@ -437,35 +430,5 @@ class ApplicationController extends Controller
         }
 
         return Money::fromString((string) $value)->toDecimalString();
-    }
-
-    /**
-     * The homes an applicant may choose from.
-     *
-     * The admin-typed listings on the Available Properties page — static
-     * content, never a query over vacant units (BR-22). "Other" is always
-     * offered, so an empty listings section still leaves a way to apply.
-     *
-     * @return list<string>
-     */
-    private function propertyOptions(): array
-    {
-        $options = [];
-
-        foreach ($this->content->forSlug('properties')['sections'] as $section) {
-            if ($section['type'] !== 'listings') {
-                continue;
-            }
-
-            foreach (explode("\n", (string) ($section['payload']['entries'] ?? '')) as $line) {
-                $line = trim($line);
-
-                if ($line !== '') {
-                    $options[] = mb_substr($line, 0, 200);
-                }
-            }
-        }
-
-        return array_values(array_unique($options));
     }
 }

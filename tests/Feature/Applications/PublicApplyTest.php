@@ -86,6 +86,31 @@ it('sends somebody with no draft back to the start, saying why', function () {
     $this->get('/apply/employment')->assertRedirect('/apply')->assertSessionHasErrors('apply');
 });
 
+it('asks for the home as one typed address, and stores what was typed', function () {
+    /*
+     | Client, 30 Nov: a dropdown of listings plus "Another home" plus a second
+     | box was two fields to say one thing. One required address now.
+    */
+    [$draft, $token] = Fx::draftThrough(0);
+
+    asApplicant($this, $token)->get('/apply/personal')
+        ->assertOk()
+        ->assertSee('Address of the home you are applying for')
+        ->assertDontSee('Another home, or I am not sure yet')
+        ->assertDontSee('name="property_choice"', false);
+
+    asApplicant($this, $token)
+        ->post('/apply/personal', Fx::personalInput(['property_address' => '']))
+        ->assertRedirect('/apply/personal')
+        ->assertSessionHasErrors(['property_address' => 'Enter the address of the home you are applying for.']);
+
+    asApplicant($this, $token)
+        ->post('/apply/personal', Fx::personalInput(['property_address' => '  1420 Elm Street, Unit 2 ']))
+        ->assertSessionHasNoErrors();
+
+    expect($draft->fresh()->property_choice)->toBe('1420 Elm Street, Unit 2');
+});
+
 it('AC-APP-04 saves step one, with the SSN and answers encrypted at rest', function () {
     [$draft, $token] = Fx::draftThrough(0);
 

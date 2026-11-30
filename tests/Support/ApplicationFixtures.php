@@ -73,8 +73,7 @@ class ApplicationFixtures
     public static function personalInput(array $overrides = []): array
     {
         return $overrides + [
-            'property_choice' => 'other',
-            'property_other' => '12 Example Street',
+            'property_address' => '12 Example Street',
             'desired_move_in' => now()->addMonth()->toDateString(),
             'first_name' => 'Denise',
             'middle_name' => '',
@@ -109,7 +108,7 @@ class ApplicationFixtures
 
         if ($steps >= 1) {
             $service->saveStep($application, 'personal', [
-                'property_choice' => 'Other: 12 Example Street',
+                'property_choice' => '12 Example Street',
                 'desired_move_in' => now()->addMonth()->toDateString(),
                 'applicant_name' => 'Denise Carter',
                 'email' => 'denise@example.test',

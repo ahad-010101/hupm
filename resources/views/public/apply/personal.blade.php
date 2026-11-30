@@ -2,27 +2,16 @@
      Documents, including the ID and SSN card, are step 5 (AC-APP-15). --}}
 @extends('public.apply.frame')
 
-@php
-    $isOther = $storedProperty && str_starts_with($storedProperty, 'Other: ');
-    $propertyValue = old('property_choice', $isOther ? 'other' : $storedProperty);
-    $otherValue = old('property_other', $isOther ? substr($storedProperty, 7) : '');
-
-    $propertyOptions = collect($properties)->mapWithKeys(fn ($p) => [$p => $p])->all()
-        + ['other' => 'Another home, or I am not sure yet'];
-@endphp
-
 @section('step')
     <form method="POST" action="{{ route('public.apply.personal.save') }}" class="mt-6">
         @csrf
 
         <h2 class="text-xl font-semibold">The home you are applying for</h2>
 
-        <x-apply.select name="property_choice" label="Which home are you applying for?" :options="$propertyOptions"
-                        :value="$propertyValue" required />
-
-        <x-apply.input name="property_other" label="If another home, which one?"
-                       hint="Leave blank if you chose a home above."
-                       :value="$otherValue" maxlength="200" />
+        <x-apply.input name="property_address" label="Address of the home you are applying for" required
+                       hint="The street address and unit number, if there is one — for example 1420 Elm Street, Unit 2."
+                       maxlength="200" autocomplete="off"
+                       :value="old('property_address', $storedProperty ?? '')" />
 
         <x-apply.input name="desired_move_in" label="When would you like to move in?" type="date" required
                        :min="now('America/New_York')->toDateString()"
