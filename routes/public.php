@@ -55,7 +55,7 @@ Route::post('/contact', [ContactController::class, 'store'])
 /*
  | Online rental application (WP-58, reverses NG-7).
  |
- | Five steps, each its own GET and POST, so the form works with no JavaScript
+ | Six steps, each its own GET and POST, so the form works with no JavaScript
  | (D-05) and a dropped connection costs one step rather than the whole thing.
  | A named route per step rather than one `{step}` parameter: every FormRequest
  | redirects to an exact named route on failure, never back() — which follows
@@ -82,6 +82,11 @@ Route::controller(ApplicationController::class)
 
         Route::get('/section-8', 'sectionEight')->name('section-8');
         Route::post('/section-8', 'saveSectionEight')->middleware('throttle:applications')->name('section-8.save');
+
+        // [AC-APP-15] Every upload in one place, after Section 8 so the voucher
+        // upload is offered only to somebody who holds one.
+        Route::get('/documents', 'documents')->name('documents');
+        Route::post('/documents', 'saveDocuments')->middleware('throttle:applications')->name('documents.save');
 
         Route::get('/review', 'review')->name('review');
         Route::post('/review', 'submit')

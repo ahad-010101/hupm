@@ -4,7 +4,7 @@ namespace App\Http\Requests\Public;
 
 use Illuminate\Validation\Validator;
 
-/** Step 1 — personal information, the home asked about, ID and SSN.  [WP-58] */
+/** Step 1 — personal information, the home asked about, and the SSN.  [WP-58] */
 class ApplyPersonalRequest extends ApplicationStepRequest
 {
     protected $redirectRoute = 'public.apply.personal';
@@ -36,9 +36,6 @@ class ApplyPersonalRequest extends ApplicationStepRequest
 
             // Required only the first time; see withValidator.
             'ssn' => ['nullable', 'regex:/^\d{3}-?\d{2}-?\d{4}$/'],
-
-            'photo_id' => $this->fileRule(),
-            'ssn_card' => $this->fileRule(),
         ];
     }
 
@@ -58,9 +55,6 @@ class ApplyPersonalRequest extends ApplicationStepRequest
                 || substr($ssn, 3, 2) === '00' || substr($ssn, 5) === '0000')) {
                 $validator->errors()->add('ssn', 'That Social Security number does not look right. Please check it.');
             }
-
-            $this->requireUpload($validator, 'photo_id', 'photo_id', 'Please upload a photo of your ID.');
-            $this->requireUpload($validator, 'ssn_card', 'ssn_card', 'Please upload a photo of your Social Security card.');
         });
     }
 

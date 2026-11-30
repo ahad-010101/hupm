@@ -60,7 +60,12 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    // [WP-58, D-32] On. The rental application flashes a Social Security
+    // number and date of birth back into the form after a rejection
+    // (AC-APP-16), and the session is a database table on shared hosting; it
+    // holds ciphertext under APP_KEY, like the `ssn` column. Turning this on
+    // signs everybody out once, when it first deploys.
+    'encrypt' => env('SESSION_ENCRYPT', true),
 
     /*
     |--------------------------------------------------------------------------

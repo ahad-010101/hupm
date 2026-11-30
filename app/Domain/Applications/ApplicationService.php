@@ -44,6 +44,22 @@ class ApplicationService
     /** The documents a submitted application must carry. */
     public const REQUIRED_DOCUMENTS = ['photo_id', 'ssn_card', 'income'];
 
+    /** What to say when a required document is still missing, keyed by kind. */
+    public const MISSING_DOCUMENT_MESSAGES = [
+        'photo_id' => 'Please upload a photo of your ID.',
+        'ssn_card' => 'Please upload a photo of your Social Security card.',
+        'income' => 'Please upload proof of income — recent pay stubs, a benefits letter, or a letter from your employer.',
+    ];
+
+    /** How many files of each kind one application may carry. */
+    public const KIND_LIMITS = [
+        'photo_id' => 2,
+        'ssn_card' => 2,
+        'income' => 6,
+        'voucher' => 2,
+        'other' => 3,
+    ];
+
     /** Who may move an application where. Approved, declined and withdrawn are final. */
     private const TRANSITIONS = [
         RentalApplication::STATUS_SUBMITTED => [
@@ -149,11 +165,11 @@ class ApplicationService
      * Save one step.
      *
      * $plain are the columns kept in the clear; $answers merge into the
-     * encrypted blob under the step's key; $uploads are [kind => file|file[]].
+     * encrypted blob under the step's key. Files go through saveDocuments(),
+     * not here — the text steps carry none since AC-APP-15.
      *
      * @param  array<string, mixed>  $plain
      * @param  array<string, mixed>  $answers
-     * @param  array<string, UploadedFile|list<UploadedFile>>  $uploads
      *
      * @throws InvalidArgumentException with a message fit to show the applicant
      */
@@ -162,25 +178,15 @@ class ApplicationService
         string $step,
         array $plain,
         array $answers,
-        array $uploads = [],
         ?string $ssn = null,
     ): void {
         $this->assertDraft($application);
 
-        if (! $this->canOpen($application, $step)) {
+        if (in_array($step, ['documents', 'review'], true) || ! $this->canOpen($application, $step)) {
             throw new InvalidArgumentException('Please finish the earlier steps first.');
         }
 
-        $incoming = collect($uploads)->flatten()->filter(fn ($f) => $f instanceof UploadedFile);
-
-        if ($application->documents()->count() + $incoming->count() > ApplicationFileStore::MAX_FILES_PER_APPLICATION) {
-            throw new InvalidArgumentException(sprintf(
-                'An application can carry %d files at most. Please combine pages into one PDF where you can.',
-                ApplicationFileStore::MAX_FILES_PER_APPLICATION,
-            ));
-        }
-
-        DB::transaction(function () use ($application, $step, $plain, $answers, $uploads, $ssn) {
+        DB::transaction(function () use ($application, $step, $plain, $answers, $ssn) {
             $stored = $application->answerSet();
             $stored[$step] = $answers;
 
@@ -195,15 +201,103 @@ class ApplicationService
             $fill['completed_steps'] = max($application->completed_steps, RentalApplication::stepNumber($step));
 
             $application->forceFill($fill)->save();
+        });
+    }
 
-            foreach ($uploads as $kind => $files) {
-                foreach (is_array($files) ? $files : [$files] as $file) {
-                    if ($file instanceof UploadedFile) {
-                        $this->files->store($application, $kind, $file);
-                    }
+    /**
+     * The Documents step (AC-APP-15): store every acceptable file, keep going
+     * past the ones that are not.
+     *
+     * Each file is judged and stored on its own. One HEIC photo or one oversize
+     * scan must not throw away the three pay stubs chosen alongside it — a
+     * browser never refills a file input, so a rejected post costs the
+     * applicant every file they picked, and on a phone that is the step people
+     * give up on. Whatever passed is saved and shows with a tick; the errors
+     * name only the files to choose again.
+     *
+     * The step counts as complete only when nothing was refused and every
+     * required kind is on the application.
+     *
+     * @param  array<string, UploadedFile|list<UploadedFile>|null>  $uploads  kind => file(s)
+     * @return array<string, string> field => message; empty when the step is done
+     *
+     * @throws InvalidArgumentException when the step cannot be opened yet
+     */
+    public function saveDocuments(RentalApplication $application, array $uploads): array
+    {
+        $this->assertDraft($application);
+
+        if (! $this->canOpen($application, 'documents')) {
+            throw new InvalidArgumentException('Please finish the earlier steps first.');
+        }
+
+        $errors = [];
+        $total = $application->documents()->count();
+
+        foreach ($uploads as $kind => $files) {
+            if (! array_key_exists($kind, self::KIND_LIMITS)) {
+                continue;
+            }
+
+            $ofKind = $application->documents()->where('kind', $kind)->count();
+
+            foreach (is_array($files) ? $files : [$files] as $file) {
+                if (! $file instanceof UploadedFile) {
+                    continue;
+                }
+
+                $name = $file->getClientOriginalName();
+
+                if (! $file->isValid()) {
+                    $errors[$kind] = "{$name} did not finish uploading. Please choose it again, or try a smaller copy.";
+
+                    continue;
+                }
+
+                if ($ofKind >= self::KIND_LIMITS[$kind]) {
+                    $errors[$kind] = sprintf(
+                        '%s was not added: this section takes up to %d files. Combine pages into one PDF where you can.',
+                        $name,
+                        self::KIND_LIMITS[$kind],
+                    );
+
+                    continue;
+                }
+
+                if ($total >= ApplicationFileStore::MAX_FILES_PER_APPLICATION) {
+                    $errors[$kind] = sprintf(
+                        '%s was not added: an application can carry %d files at most.',
+                        $name,
+                        ApplicationFileStore::MAX_FILES_PER_APPLICATION,
+                    );
+
+                    continue;
+                }
+
+                try {
+                    DB::transaction(fn () => $this->files->store($application, $kind, $file));
+                    $ofKind++;
+                    $total++;
+                } catch (InvalidArgumentException $e) {
+                    $message = $e->getMessage();
+                    $errors[$kind] = str_contains($message, $name) ? $message : "{$name}: {$message}";
                 }
             }
-        });
+        }
+
+        foreach (self::REQUIRED_DOCUMENTS as $kind) {
+            if (! isset($errors[$kind]) && ! $this->hasDocument($application, $kind)) {
+                $errors[$kind] = self::MISSING_DOCUMENT_MESSAGES[$kind];
+            }
+        }
+
+        if ($errors === []) {
+            $application->forceFill([
+                'completed_steps' => max($application->completed_steps, RentalApplication::stepNumber('documents')),
+            ])->save();
+        }
+
+        return $errors;
     }
 
     /** An applicant removing a file they uploaded by mistake, while still a draft. */
@@ -232,7 +326,7 @@ class ApplicationService
     ): RentalApplication {
         $this->assertDraft($application);
 
-        if ($application->completed_steps < 4) {
+        if ($application->completed_steps < RentalApplication::stepNumber('documents')) {
             throw new InvalidArgumentException('Please complete every step before signing.');
         }
 
@@ -261,7 +355,7 @@ class ApplicationService
                 'status' => RentalApplication::STATUS_SUBMITTED,
                 'referral_source' => $referral['source'] ?? null,
                 'answers' => $answers,
-                'completed_steps' => 5,
+                'completed_steps' => count(RentalApplication::STEPS),
                 'typed_signature' => trim($typedSignature),
                 'certification_version' => $this->certification->version(),
                 'certification_sha256' => $this->certification->hashFor(),
@@ -310,7 +404,7 @@ class ApplicationService
      * The full Social Security number, for one person, once, on the record.
      *
      * Returned to the caller rather than put anywhere it would persist: not a
-     * flash message (sessions are a plaintext table), not a page prop, not a log.
+     * flash message, not a page prop, not a log.
      */
     public function revealSsn(RentalApplication $application, User $actor): ?string
     {
@@ -326,6 +420,14 @@ class ApplicationService
         $this->audit->record('application.document.downloaded', $application, [
             'reference' => $application->reference,
             'document_id' => $documentId,
+        ]);
+    }
+
+    /** The office downloaded the whole application (AC-APP-17). Reference only. */
+    public function recordDownloaded(RentalApplication $application): void
+    {
+        $this->audit->record('application.downloaded', $application, [
+            'reference' => $application->reference,
         ]);
     }
 

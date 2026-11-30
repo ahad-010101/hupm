@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Public;
 use App\Domain\Applications\ApplicationService;
 use App\Domain\Content\PageContent;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Public\ApplyDocumentsRequest;
 use App\Http\Requests\Public\ApplyEmploymentRequest;
 use App\Http\Requests\Public\ApplyPersonalRequest;
 use App\Http\Requests\Public\ApplyRentalHistoryRequest;
@@ -23,7 +24,7 @@ use InvalidArgumentException;
 /**
  * The online rental application.  [WP-58, reverses NG-7, D-05]
  *
- * Blade and server-side posts, like the contact form. Five steps, each saved
+ * Blade and server-side posts, like the contact form. Six steps, each saved
  * as it is completed, so a phone on a weak signal loses one step at worst and
  * somebody can stop to find a pay stub and come back within a week.
  *
@@ -117,10 +118,6 @@ class ApplicationController extends Controller
                 'minor_count' => (int) $data['minor_count'],
                 'pets' => $data['pets'] ?? null,
             ],
-            uploads: array_filter([
-                'photo_id' => $request->file('photo_id'),
-                'ssn_card' => $request->file('ssn_card'),
-            ]),
             ssn: $data['ssn'] ?? null,
         );
     }
@@ -149,7 +146,6 @@ class ApplicationController extends Controller
                 'other_income' => $data['other_income'] ?? null,
                 'other_income_amount' => $this->money($data['other_income_amount'] ?? null),
             ],
-            uploads: ['income' => $request->file('income', [])],
         );
     }
 
@@ -197,7 +193,7 @@ class ApplicationController extends Controller
         $data = $request->validated();
         $none = $data['section8_status'] === 'no';
 
-        return $this->save($request, 'section-8', 'review',
+        return $this->save($request, 'section-8', 'documents',
             plain: ['section8_status' => $data['section8_status']],
             // A "no" clears whatever was typed before changing the answer, so
             // the review screen never shows voucher details for somebody who
@@ -212,11 +208,58 @@ class ApplicationController extends Controller
                 'voucher_expires' => $data['voucher_expires'] ?? null,
                 'tenant_portion' => $this->money($data['tenant_portion'] ?? null),
             ],
-            uploads: array_filter([
-                'voucher' => $none ? null : $request->file('voucher'),
-                'other' => $request->file('other', []),
-            ]),
         );
+    }
+
+    public function documents(Request $request): View|RedirectResponse
+    {
+        return $this->step($request, 'documents', fn (RentalApplication $a) => [
+            'hasVoucher' => $this->hasVoucher($a),
+            // Set by the 413 handler in bootstrap/app.php, which runs before
+            // the session exists and so cannot flash.
+            'tooLarge' => $request->boolean('too_large'),
+        ]);
+    }
+
+    /**
+     * Store every acceptable file; name the ones that were not (AC-APP-15).
+     *
+     * Not the save() path: there, a refusal rejects the step. Here, what passed
+     * is already stored by the time the errors come back, so the page reloads
+     * with those files ticked and only the refused ones to choose again.
+     */
+    public function saveDocuments(ApplyDocumentsRequest $request): RedirectResponse
+    {
+        if (! $this->applications->isOpen()) {
+            return redirect()->route('public.apply.start');
+        }
+
+        $draft = $this->draft($request);
+
+        if (! $draft) {
+            return $this->lost();
+        }
+
+        $uploads = $request->uploads();
+
+        // Somebody who said they hold no voucher has no voucher field on the
+        // page; a crafted post does not get to add one.
+        if (! $this->hasVoucher($draft)) {
+            unset($uploads['voucher']);
+        }
+
+        try {
+            $errors = $this->applications->saveDocuments($draft, $uploads);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('public.apply.'.$this->applications->nextStep($draft))
+                ->withErrors(['upload' => $e->getMessage()]);
+        }
+
+        if ($errors !== []) {
+            return redirect()->route('public.apply.documents')->withErrors($errors);
+        }
+
+        return redirect()->route('public.apply.review');
     }
 
     public function review(Request $request, ApplicationCertification $certification): View|RedirectResponse
@@ -278,7 +321,7 @@ class ApplicationController extends Controller
         $this->applications->removeDocument($draft, $document);
 
         $back = $request->input('return_to');
-        $route = array_key_exists((string) $back, RentalApplication::STEPS) ? 'public.apply.'.$back : 'public.apply.personal';
+        $route = array_key_exists((string) $back, RentalApplication::STEPS) ? 'public.apply.'.$back : 'public.apply.documents';
 
         return redirect()->route($route)->with('status', 'That file has been removed.');
     }
@@ -333,7 +376,6 @@ class ApplicationController extends Controller
     /**
      * @param  array<string, mixed>  $plain
      * @param  array<string, mixed>  $answers
-     * @param  array<string, mixed>  $uploads
      */
     private function save(
         Request $request,
@@ -341,7 +383,6 @@ class ApplicationController extends Controller
         string $next,
         array $plain,
         array $answers,
-        array $uploads = [],
         ?string $ssn = null,
     ): RedirectResponse {
         if (! $this->applications->isOpen()) {
@@ -355,13 +396,12 @@ class ApplicationController extends Controller
         }
 
         try {
-            $this->applications->saveStep($draft, $step, $plain, $answers, $uploads, $ssn);
+            $this->applications->saveStep($draft, $step, $plain, $answers, $ssn);
         } catch (InvalidArgumentException $e) {
-            // An upload the gate refused, or an out-of-order step. The typed
-            // answers come back; the sensitive ones are re-typed (see
-            // ApplicationStepRequest::$dontFlash).
+            // An out-of-order step. Everything typed comes back (AC-APP-16;
+            // the session is encrypted, D-32).
             return redirect()->route('public.apply.'.$step)
-                ->withInput($request->except(['ssn', 'date_of_birth', 'typed_signature']))
+                ->withInput($request->input())
                 ->withErrors(['upload' => $e->getMessage()]);
         }
 
@@ -369,6 +409,12 @@ class ApplicationController extends Controller
         // page should not have to pass validation just to go backwards, and
         // every completed step is already saved.
         return redirect()->route('public.apply.'.$next);
+    }
+
+    /** Offer the voucher upload only to somebody who holds, or is waiting on, a voucher. */
+    private function hasVoucher(RentalApplication $application): bool
+    {
+        return in_array($application->section8_status, ['yes', 'pending'], true);
     }
 
     private function draft(Request $request): ?RentalApplication

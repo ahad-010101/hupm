@@ -299,7 +299,14 @@ it('WP-34 registers no rate limiter the specification does not name', function (
     // higher than payments because sending several photographs of one damp
     // patch is ordinary and paying five times is not, and far below what would
     // fill a shared-hosting disk. The vault's 25MB cap is the other half.
+    //
+    // `applications` and `application-submissions` added at WP-58 (30 Nov
+    // 2026), keyed on the IP like `contact` because an applicant has no
+    // account: sixty step posts an hour (a slow phone retrying a step is
+    // ordinary), five finished applications a day (a family applying for two
+    // homes fits). Written down in the WP-58 entry of the plan.
     expect($registered)->toBe([
+        'application-submissions', 'applications',
         'authenticated', 'contact', 'password-reset', 'payments', 'portal-uploads',
     ]);
 });

@@ -11,8 +11,12 @@ import { APPLICATION_STATUS } from './Index';
  *
  * The SSN is not in this page's props. "Reveal" asks the server for it, the
  * request is audited, and the number lives only in this component's state —
- * gone on navigation, never in a flash message (sessions are a plaintext
- * table) and never in Inertia's page history.
+ * gone on navigation, never in a flash message and never in Inertia's page
+ * history.
+ *
+ * "Download application" fetches a ZIP — a PDF of every answer with the SSN
+ * masked, plus each document — through a link signed for five minutes, and is
+ * audited (AC-APP-17). A plain <a>, not an Inertia visit: it is a file.
  *
  * Decline and withdraw use inline panels rather than a dialog: they ask for
  * typed input, and a modal that steals focus on every keystroke is a bug this
@@ -105,7 +109,7 @@ function ReasonPanel({ id, action, title, help, submitLabel, tone, onClose }) {
     );
 }
 
-export default function Show({ application: a, answers, labels, documents, flash = {}, errors = {} }) {
+export default function Show({ application: a, answers, labels, documents, downloadUrl, flash = {}, errors = {} }) {
     const [ssn, setSsn] = useState(null);
     const [ssnError, setSsnError] = useState(null);
     const [revealing, setRevealing] = useState(false);
@@ -246,7 +250,18 @@ export default function Show({ application: a, answers, labels, documents, flash
                             Create tenant record
                         </Link>
                     )}
+                    <a
+                        href={downloadUrl}
+                        className="inline-flex min-h-touch items-center rounded-md border border-gray-300 bg-white px-4 text-base font-medium hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                    >
+                        Download application (ZIP)
+                    </a>
                 </div>
+                <p className="mt-2 text-sm text-gray-600">
+                    The download holds a PDF of every answer and all the uploaded documents. The Social Security number
+                    shows as the last four digits only. Every download is recorded. The link works for five minutes —
+                    reload the page for a fresh one.
+                </p>
 
                 {panel === 'decline' && (
                     <ReasonPanel

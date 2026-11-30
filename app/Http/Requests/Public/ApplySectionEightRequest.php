@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Public;
 
 /**
- * Step 4 — Section 8 voucher details and any other supporting documents.  [WP-58]
+ * Step 4 — Section 8 voucher details.  [WP-58]
  *
  * The fields that only matter with a voucher are always on the page — there is
  * no JavaScript to show and hide them (D-05) — and are required server-side only
@@ -31,10 +31,6 @@ class ApplySectionEightRequest extends ApplicationStepRequest
             'voucher_bedrooms' => ['nullable', 'required_if:section8_status,yes', 'integer', 'min:0', 'max:8'],
             'voucher_expires' => ['nullable', 'date'],
             'tenant_portion' => ['nullable', 'decimal:0,2', 'min:0', 'max:9999999'],
-
-            'voucher' => $this->fileRule(),
-            'other' => ['nullable', 'array', 'max:3'],
-            'other.*' => $this->fileRule(),
         ];
     }
 
@@ -44,7 +40,6 @@ class ApplySectionEightRequest extends ApplicationStepRequest
         return [
             'housing_authority.required_unless' => 'Tell us which housing authority issued or is processing your voucher.',
             'voucher_bedrooms.required_if' => 'Enter the bedroom size on your voucher.',
-            'other.max' => 'Upload up to 3 other documents here.',
         ] + parent::messages();
     }
 }

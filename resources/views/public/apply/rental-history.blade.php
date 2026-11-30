@@ -2,7 +2,7 @@
 @extends('public.apply.frame')
 
 @section('step')
-    <form method="POST" action="{{ route('public.apply.rental-history.save') }}" class="mt-6" novalidate>
+    <form method="POST" action="{{ route('public.apply.rental-history.save') }}" class="mt-6">
         @csrf
 
         <h2 class="text-xl font-semibold">Your current home</h2>
@@ -19,7 +19,7 @@
                            :value="old('current_landlord_phone', $saved['current_landlord_phone'] ?? '')" />
             <x-apply.input name="current_since" label="Living there since" type="date"
                            :value="old('current_since', $saved['current_since'] ?? '')" />
-            <x-apply.input name="current_rent" label="Monthly rent" prefix="$" inputmode="decimal"
+            <x-apply.input name="current_rent" label="Monthly rent" prefix="$" pattern="\d+(\.\d{1,2})?" title="An amount in dollars and cents, such as 1250.00" inputmode="decimal"
                            :value="old('current_rent', $saved['current_rent'] ?? '')" />
         </div>
 
@@ -44,7 +44,7 @@
                            :value="old('previous_from', $saved['previous_from'] ?? '')" />
             <x-apply.input name="previous_to" label="Moved out" type="date"
                            :value="old('previous_to', $saved['previous_to'] ?? '')" />
-            <x-apply.input name="previous_rent" label="Monthly rent" prefix="$" inputmode="decimal"
+            <x-apply.input name="previous_rent" label="Monthly rent" prefix="$" pattern="\d+(\.\d{1,2})?" title="An amount in dollars and cents, such as 1250.00" inputmode="decimal"
                            :value="old('previous_rent', $saved['previous_rent'] ?? '')" />
         </div>
 

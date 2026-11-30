@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests\Public;
 
-use Illuminate\Validation\Validator;
-
 /** Step 2 — employment and income.  [WP-58] */
 class ApplyEmploymentRequest extends ApplicationStepRequest
 {
@@ -37,29 +35,6 @@ class ApplyEmploymentRequest extends ApplicationStepRequest
             'monthly_income' => ['required', 'decimal:0,2', 'min:0', 'max:9999999'],
             'other_income' => ['nullable', 'string', 'max:500'],
             'other_income_amount' => ['nullable', 'decimal:0,2', 'min:0', 'max:9999999'],
-
-            'income' => ['nullable', 'array', 'max:6'],
-            'income.*' => $this->fileRule(),
         ];
-    }
-
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator) {
-            $this->requireUpload(
-                $validator,
-                'income',
-                'income',
-                'Please upload proof of income — recent pay stubs, a benefits letter, or a letter from your employer.',
-            );
-        });
-    }
-
-    /** @return array<string, string> */
-    public function messages(): array
-    {
-        return [
-            'income.max' => 'Upload up to 6 files here. Combine pages into one PDF where you can.',
-        ] + parent::messages();
     }
 }

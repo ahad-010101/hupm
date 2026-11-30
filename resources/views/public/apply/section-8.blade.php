@@ -1,11 +1,11 @@
-{{-- Step 4 — Section 8 and supporting documents.  [WP-58]
+{{-- Step 4 — Section 8.  [WP-58]
 
      Every voucher field is on the page all the time — there is no JavaScript
      to reveal them (D-05) — and the copy says plainly to skip them on "No". --}}
 @extends('public.apply.frame')
 
 @section('step')
-    <form method="POST" action="{{ route('public.apply.section-8.save') }}" enctype="multipart/form-data" class="mt-6" novalidate>
+    <form method="POST" action="{{ route('public.apply.section-8.save') }}" class="mt-6">
         @csrf
 
         <x-apply.radios name="section8_status" legend="Do you have a Section 8 Housing Choice Voucher?" :options="$statuses"
@@ -31,19 +31,16 @@
 
             <div class="grid gap-x-4 sm:grid-cols-3">
                 <x-apply.input name="voucher_bedrooms" label="Voucher bedroom size" type="number" inputmode="numeric"
+                               min="0" max="8"
                                :value="old('voucher_bedrooms', $saved['voucher_bedrooms'] ?? '')" />
                 <x-apply.input name="voucher_expires" label="Voucher expires" type="date"
                                :value="old('voucher_expires', $saved['voucher_expires'] ?? '')" />
-                <x-apply.input name="tenant_portion" label="Your portion of the rent, if known" prefix="$" inputmode="decimal"
+                <x-apply.input name="tenant_portion" label="Your portion of the rent, if known" prefix="$" pattern="\d+(\.\d{1,2})?" title="An amount in dollars and cents, such as 1250.00" inputmode="decimal"
                                :value="old('tenant_portion', $saved['tenant_portion'] ?? '')" />
             </div>
-
-            <x-apply.file name="voucher" kind="voucher" label="Voucher document" :documents="$documents"
-                          hint="Optional. A photo or scan of your voucher or your housing authority letter." />
         </div>
 
-        <x-apply.file name="other" kind="other" label="Other supporting documents" :documents="$documents" multiple
-                      hint="Optional. Anything else that supports your application, such as a reference letter. Up to 3 files." />
+        <p class="mt-6 text-gray-700">If you have a voucher, you can upload it on the next step with your other documents.</p>
 
         @include('public.apply.actions', ['back' => 'public.apply.rental-history'])
     </form>

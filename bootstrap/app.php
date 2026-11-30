@@ -92,20 +92,34 @@ return Application::configure(basePath: dirname(__DIR__))
         // (invariant I-9, BR-20). Policies throw ModelNotFound for this reason.
         $exceptions->dontReport(ImmutableRecordException::class);
 
-        // [WP-58, D-30] Never flashed back into the session on a validation
-        // failure. Sessions are a plaintext database table here
-        // (SESSION_ENCRYPT=false), so a mistyped ZIP code on the rental
-        // application would otherwise write the applicant's Social Security
-        // number into `sessions`. It has to be here: a FormRequest's own
-        // $dontFlash is not what the handler reads when it builds the redirect —
-        // AC-APP-06 proved that by failing with it set there.
+        // Never flashed back into the session on a validation failure. It has
+        // to be here: a FormRequest's own $dontFlash is not what the handler
+        // reads when it builds the redirect.
+        //
+        // [WP-58, D-32] The rental application's SSN, date of birth and typed
+        // signature used to be on this list, which meant an applicant who
+        // mistyped a ZIP code got those fields back blank and read it as the
+        // page wiping the section. Sessions are now encrypted
+        // (SESSION_ENCRYPT=true), so flashing them writes ciphertext under
+        // APP_KEY — the same protection as the `ssn` column — and nothing
+        // typed is lost (AC-APP-16). Passwords stay here: nobody wants a
+        // password refilled.
         $exceptions->dontFlash([
             'current_password', 'password', 'password_confirmation',
-            'ssn', 'date_of_birth', 'typed_signature',
         ]);
 
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
             $status = $response->getStatusCode();
+
+            // [WP-58, AC-APP-15] Too many documents in one post. PHP drops the
+            // whole body above post_max_size, so this is caught by the global
+            // ValidatePostSize middleware — before routing and before the
+            // session starts, which is why it is matched by path and carries
+            // its message in the query string rather than a flash. Files saved
+            // on earlier posts are untouched; the page says to send fewer.
+            if ($status === 413 && $request->is('apply/*')) {
+                return redirect()->to(route('public.apply.documents').'?too_large=1');
+            }
 
             if ($status === 419) {
                 // [DEVIATION D-31] An applicant is not signed in and has no

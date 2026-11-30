@@ -1,4 +1,5 @@
-{{-- Step 1 — personal information, the home, ID and SSN.  [WP-58] --}}
+{{-- Step 1 — personal information, the home and the SSN.  [WP-58]
+     Documents, including the ID and SSN card, are step 5 (AC-APP-15). --}}
 @extends('public.apply.frame')
 
 @php
@@ -11,7 +12,7 @@
 @endphp
 
 @section('step')
-    <form method="POST" action="{{ route('public.apply.personal.save') }}" enctype="multipart/form-data" class="mt-6" novalidate>
+    <form method="POST" action="{{ route('public.apply.personal.save') }}" class="mt-6">
         @csrf
 
         <h2 class="text-xl font-semibold">The home you are applying for</h2>
@@ -24,6 +25,7 @@
                        :value="$otherValue" maxlength="200" />
 
         <x-apply.input name="desired_move_in" label="When would you like to move in?" type="date" required
+                       :min="now('America/New_York')->toDateString()"
                        :value="old('desired_move_in', $draft->desired_move_in?->toDateString())" />
 
         <h2 class="mt-8 text-xl font-semibold">About you</h2>
@@ -39,9 +41,10 @@
         </div>
 
         <div class="grid gap-x-4 sm:grid-cols-2">
-            {{-- Never refilled from old(): it is not flashed to the session. --}}
+            {{-- Refilled like every other field: the session is encrypted (D-32). --}}
             <x-apply.input name="date_of_birth" label="Date of birth" type="date" required autocomplete="bday"
-                           :value="$saved['date_of_birth'] ?? ''" />
+                           min="1900-01-02" :max="now('America/New_York')->subDay()->toDateString()"
+                           :value="old('date_of_birth', $saved['date_of_birth'] ?? '')" />
             <x-apply.input name="phone" label="Mobile or telephone number" type="tel" required autocomplete="tel"
                            inputmode="tel" maxlength="40" :value="old('phone', $draft->phone)" />
         </div>
@@ -64,7 +67,8 @@
             <x-apply.input name="state" label="State" required autocomplete="address-level1" maxlength="40"
                            :value="old('state', $saved['state'] ?? 'GA')" />
             <x-apply.input name="postal_code" label="ZIP code" required autocomplete="postal-code" inputmode="numeric"
-                           maxlength="10" :value="old('postal_code', $saved['postal_code'] ?? '')" />
+                           maxlength="10" pattern="\d{5}(-\d{4})?" title="A 5-digit ZIP code, such as 30032"
+                           :value="old('postal_code', $saved['postal_code'] ?? '')" />
         </div>
 
         <h2 class="mt-8 text-xl font-semibold">Who will live with you</h2>
@@ -74,7 +78,7 @@
                           maxlength="1000" :value="old('adult_occupants', $saved['adult_occupants'] ?? '')" />
 
         <x-apply.input name="minor_count" label="How many children under 18 will live in the home?" type="number"
-                       required inputmode="numeric" :value="old('minor_count', $saved['minor_count'] ?? '0')" />
+                       required inputmode="numeric" min="0" max="20" :value="old('minor_count', $saved['minor_count'] ?? '0')" />
 
         <x-apply.textarea name="pets" label="Pets"
                           hint="Type, breed and number of each. Leave blank if none."
@@ -84,18 +88,17 @@
 
         @if ($hasSsn)
             <x-apply.input name="ssn" label="Social Security number" inputmode="numeric" autocomplete="off" maxlength="11"
+                           pattern="\d{3}-?\d{2}-?\d{4}" title="9 digits, such as 123-45-6789"
+                           :value="old('ssn', '')"
                            hint="We already have the number ending {{ $maskedSsn }}. Leave this blank to keep it, or enter it again to correct it." />
         @else
             <x-apply.input name="ssn" label="Social Security number" required inputmode="numeric" autocomplete="off"
-                           maxlength="11"
+                           maxlength="11" pattern="\d{3}-?\d{2}-?\d{4}" title="9 digits, such as 123-45-6789"
+                           :value="old('ssn', '')"
                            hint="9 digits, such as 123-45-6789. It is stored encrypted and only office staff reviewing your application can see it." />
         @endif
 
-        <x-apply.file name="photo_id" kind="photo_id" label="Photo ID" :documents="$documents" required
-                      hint="A driver's licence, state ID or passport. A clear photo of the front is fine." />
-
-        <x-apply.file name="ssn_card" kind="ssn_card" label="Social Security card" :documents="$documents" required
-                      hint="A clear photo of your Social Security card." />
+        <p class="mt-6 text-gray-700">You will upload your ID, Social Security card and other documents together on step 5.</p>
 
         @include('public.apply.actions', ['back' => 'public.apply.start'])
     </form>

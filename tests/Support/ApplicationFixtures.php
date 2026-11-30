@@ -69,7 +69,7 @@ class ApplicationFixtures
         return self::file($name, 'image/jpeg', "<?php\necho 'not an image';\n");
     }
 
-    /** Valid step-one input, minus the files. */
+    /** Valid step-one input. */
     public static function personalInput(array $overrides = []): array
     {
         return $overrides + [
@@ -118,13 +118,13 @@ class ApplicationFixtures
                 'first_name' => 'Denise', 'last_name' => 'Carter', 'date_of_birth' => self::DOB,
                 'street' => '45 Sample Road', 'city' => 'Decatur', 'state' => 'GA', 'postal_code' => '30032',
                 'minor_count' => 2,
-            ], ['photo_id' => self::png('licence.png'), 'ssn_card' => self::png('card.png')], self::SSN);
+            ], self::SSN);
         }
 
         if ($steps >= 2) {
             $service->saveStep($application->refresh(), 'employment', [], [
                 'employment_status' => 'full_time', 'employer' => 'Acme', 'monthly_income' => '2450.00',
-            ], $withIncome ? ['income' => [self::pdf()]] : []);
+            ]);
         }
 
         if ($steps >= 3) {
@@ -140,13 +140,21 @@ class ApplicationFixtures
             ]);
         }
 
+        if ($steps >= 5) {
+            $service->saveDocuments($application->refresh(), array_filter([
+                'photo_id' => self::png('licence.png'),
+                'ssn_card' => self::png('card.png'),
+                'income' => $withIncome ? [self::pdf()] : null,
+            ]));
+        }
+
         return [$application->refresh(), $token];
     }
 
     /** A fully submitted application. */
     public static function submitted(): RentalApplication
     {
-        [$application] = self::draftThrough(4);
+        [$application] = self::draftThrough(5);
 
         return app(ApplicationService::class)->submit(
             $application,

@@ -32,12 +32,18 @@ class RentalApplication extends Model
 
     public const STATUS_WITHDRAWN = 'withdrawn';
 
-    /** The five steps, in the order an applicant meets them. Keys are the URL segments. */
+    /**
+     * The six steps, in the order an applicant meets them. Keys are the URL segments.
+     *
+     * Documents are a step of their own (AC-APP-15), after Section 8 so the
+     * voucher upload is offered only to somebody who said they hold one.
+     */
     public const STEPS = [
         'personal' => 'Personal information',
         'employment' => 'Employment & income',
         'rental-history' => 'Rental history',
         'section-8' => 'Section 8',
+        'documents' => 'Documents',
         'review' => 'Review & submit',
     ];
 

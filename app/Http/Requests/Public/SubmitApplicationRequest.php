@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Public;
 
-/** Step 5 — referral, certification and the typed signature.  [WP-58] */
+/** Step 6 — referral, certification and the typed signature.  [WP-58] */
 class SubmitApplicationRequest extends ApplicationStepRequest
 {
     public const REFERRAL_SOURCES = [

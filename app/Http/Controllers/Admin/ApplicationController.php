@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Applications\ApplicationFileStore;
+use App\Domain\Applications\ApplicationPacket;
 use App\Domain\Applications\ApplicationService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ApplicationActionRequest;
@@ -23,6 +24,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
@@ -32,7 +34,9 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  * reviewer has to read them, and this is the admin console. The SSN is not: it
  * reaches the page only through `revealSsn()`, as a JSON response read once and
  * kept in component state, and every reveal is audited (D-30). Documents are
- * links signed for five minutes, decrypted only while they stream.
+ * links signed for five minutes, decrypted only while they stream. The whole
+ * application downloads as one ZIP through a link signed the same way, with
+ * the SSN masked in its PDF (AC-APP-17).
  *
  * Drafts never appear here. Somebody halfway through the form has not applied,
  * and the office has no business reading what they have typed so far.
@@ -133,6 +137,11 @@ class ApplicationController extends Controller
                 'arrangement' => ApplyRentalHistoryRequest::ARRANGEMENTS,
                 'section8' => ApplySectionEightRequest::STATUSES,
             ],
+            'downloadUrl' => URL::temporarySignedRoute(
+                'admin.applications.download',
+                now()->addMinutes(5),
+                ['application' => $application->id],
+            ),
             'documents' => $application->documents->map(fn (RentalApplicationDocument $d) => [
                 'id' => $d->id,
                 'kind' => $d->kindLabel(),
@@ -230,6 +239,31 @@ class ApplicationController extends Controller
             ),
             'Cache-Control' => 'no-store, private',
         ]);
+    }
+
+    /**
+     * The whole application as a ZIP: a PDF of every answer, SSN masked, and
+     * each document decrypted (AC-APP-17). Audited; assembled outside the web
+     * root and deleted once sent.
+     */
+    public function download(RentalApplication $application, ApplicationPacket $packet): BinaryFileResponse
+    {
+        $this->assertNotDraft($application);
+
+        $path = $packet->build($application);
+
+        $this->applications->recordDownloaded($application);
+
+        $response = response()->download($path, $packet->filename($application), [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend();
+
+        // A file response marks itself `public` unless told otherwise; nothing
+        // between here and the browser may keep a copy of this one.
+        $response->setPrivate();
+        $response->headers->addCacheControlDirective('no-store');
+
+        return $response;
     }
 
     private function act(callable $action, string $status): RedirectResponse

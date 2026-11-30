@@ -147,6 +147,57 @@ it('serves a document decrypted, only through a signed link, and audits it', fun
         ->assertForbidden();
 });
 
+it('AC-APP-17 downloads the whole application as a ZIP, SSN masked, audited', function () {
+    $application = Fx::submitted();
+    $ref = $application->reference;
+
+    $url = $this->actingAs($this->admin)->get("/admin/applications/{$application->id}")
+        ->assertInertia(fn (Assert $page) => $page->has('downloadUrl'))
+        ->viewData('page')['props']['downloadUrl'];
+
+    $response = $this->actingAs($this->admin)->get($url)->assertOk()
+        ->assertHeader('Content-Type', 'application/zip')
+        ->assertHeader('Cache-Control', 'no-store, private');
+
+    expect($response->headers->get('Content-Disposition'))->toContain("{$ref}-application.zip");
+
+    // Read the archive the response streamed, then check it is gone from disk.
+    $path = $response->baseResponse->getFile()->getPathname();
+    $zip = new ZipArchive;
+    expect($zip->open($path))->toBeTrue();
+
+    $names = [];
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $names[] = $zip->getNameIndex($i);
+    }
+
+    expect($names)->toContain("{$ref}-application.pdf", "{$ref}-photo_id-1.png", "{$ref}-ssn_card-1.png", "{$ref}-income-1.pdf")
+        ->and($zip->getFromName("{$ref}-application.pdf"))->toStartWith('%PDF-')
+        // Decrypted, and byte-for-byte what the store holds.
+        ->and($zip->getFromName("{$ref}-income-1.pdf"))
+        ->toBe(app(\App\Domain\Applications\ApplicationFileStore::class)->read($application->documents()->where('kind', 'income')->first()));
+    $zip->close();
+    @unlink($path); // A test response is never sent, so deleteFileAfterSend never runs.
+
+    expect(DB::table('audit_logs')->where('action', 'application.downloaded')->count())->toBe(1)
+        ->and(DB::table('audit_logs')->where('action', 'application.downloaded')->value('changes'))->not->toContain('Denise');
+
+    // The PDF's text: masked SSN, never the full number. Read from the
+    // rendered view, since a compressed PDF stream cannot prove an absence.
+    $packet = app(\App\Domain\Applications\ApplicationPacket::class);
+    $html = view('pdf.application', $packet->viewData($application))->render();
+
+    expect($html)->toContain('6789')
+        ->and($html)->not->toContain(Fx::SSN)
+        ->and($html)->not->toContain('123456789')
+        ->and($html)->toContain('Denise Carter')
+        ->and($html)->toContain('$2,450.00');
+
+    // Unsigned, it is refused; and nobody but an admin gets it signed or not.
+    $this->actingAs($this->admin)->get("/admin/applications/{$application->id}/download")->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'tenant']))->get($url)->assertForbidden();
+});
+
 it('I-9 404s a document addressed through the wrong application', function () {
     $first = Fx::submitted();
     $second = Fx::submitted();

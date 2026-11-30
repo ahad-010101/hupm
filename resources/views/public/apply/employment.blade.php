@@ -2,7 +2,7 @@
 @extends('public.apply.frame')
 
 @section('step')
-    <form method="POST" action="{{ route('public.apply.employment.save') }}" enctype="multipart/form-data" class="mt-6" novalidate>
+    <form method="POST" action="{{ route('public.apply.employment.save') }}" class="mt-6">
         @csrf
 
         <x-apply.radios name="employment_status" legend="Which describes you best?" :options="$statuses" required
@@ -28,7 +28,7 @@
 
         <h2 class="mt-8 text-xl font-semibold">Income</h2>
 
-        <x-apply.input name="monthly_income" label="Gross monthly income from work" prefix="$" required
+        <x-apply.input name="monthly_income" label="Gross monthly income from work" prefix="$" pattern="\d+(\.\d{1,2})?" title="An amount in dollars and cents, such as 1250.00" required
                        inputmode="decimal" hint="Before tax. Enter 0 if you have none."
                        :value="old('monthly_income', $saved['monthly_income'] ?? '')" />
 
@@ -36,11 +36,10 @@
                           hint="For example child support, SSI or SSDI, a pension, or unemployment benefits. Leave blank if none."
                           rows="2" maxlength="500" :value="old('other_income', $saved['other_income'] ?? '')" />
 
-        <x-apply.input name="other_income_amount" label="Other income per month" prefix="$" inputmode="decimal"
+        <x-apply.input name="other_income_amount" label="Other income per month" prefix="$" pattern="\d+(\.\d{1,2})?" title="An amount in dollars and cents, such as 1250.00" inputmode="decimal"
                        :value="old('other_income_amount', $saved['other_income_amount'] ?? '')" />
 
-        <x-apply.file name="income" kind="income" label="Proof of income" :documents="$documents" multiple required
-                      hint="Your two most recent pay stubs, a benefits award letter, or a letter from your employer. You can choose several files." />
+        <p class="mt-6 text-gray-700">You will upload proof of income, such as pay stubs, on step 5 with your other documents.</p>
 
         @include('public.apply.actions', ['back' => 'public.apply.personal'])
     </form>

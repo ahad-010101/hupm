@@ -1,4 +1,4 @@
-{{-- Step 5 — review, certify and sign.  [WP-58]
+{{-- Step 6 — review, certify and sign.  [WP-58]
 
      A read-back of every answer, each section with a link to change it, then
      the certification in full — the exact versioned text whose hash is stored
@@ -95,7 +95,13 @@
     @endforeach
 
     <section class="mt-6 rounded-lg border border-gray-200 bg-white px-4 py-3" aria-labelledby="rv-docs">
-        <h2 id="rv-docs" class="text-lg font-semibold">Documents</h2>
+        <div class="flex items-center justify-between gap-3">
+            <h2 id="rv-docs" class="text-lg font-semibold">Documents</h2>
+            <a href="{{ route('public.apply.documents') }}"
+               class="inline-flex min-h-touch items-center text-base font-medium underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                Change<span class="sr-only"> documents</span>
+            </a>
+        </div>
         <ul class="mt-2 space-y-1">
             @foreach (\App\Models\RentalApplicationDocument::KINDS as $kind => $label)
                 @php $count = count($documents[$kind] ?? []); @endphp
@@ -113,7 +119,7 @@
         </ul>
     </section>
 
-    <form method="POST" action="{{ route('public.apply.submit') }}" class="mt-8" novalidate>
+    <form method="POST" action="{{ route('public.apply.submit') }}" class="mt-8">
         @csrf
 
         <h2 class="text-xl font-semibold">How did you hear about us?</h2>
@@ -137,7 +143,7 @@
         ] as $field => $label)
             <div class="mt-4">
                 <label class="flex min-h-touch items-start gap-3">
-                    <input type="checkbox" name="{{ $field }}" value="1" @checked(old($field))
+                    <input type="checkbox" name="{{ $field }}" value="1" @checked(old($field)) required
                            class="mt-1 h-5 w-5 rounded border-gray-300 text-brand-600 focus:ring-brand-600">
                     <span class="text-base">{{ $label }}</span>
                 </label>
@@ -148,12 +154,13 @@
         @endforeach
 
         <x-apply.input name="typed_signature" label="Type your full legal name to sign" required autocomplete="off"
-                       maxlength="200" hint="Exactly as on step 1: {{ $application->applicant_name }}" />
+                       maxlength="200" hint="Exactly as on step 1: {{ $application->applicant_name }}"
+                       :value="old('typed_signature', '')" />
 
         <p class="mt-3 text-base text-gray-700">
             Date: <span class="font-semibold">{{ now()->timezone(app(\App\Support\BusinessCalendar::class)->timezone())->format('j F Y') }}</span>
         </p>
 
-        @include('public.apply.actions', ['back' => 'public.apply.section-8', 'label' => 'Sign and submit application'])
+        @include('public.apply.actions', ['back' => 'public.apply.documents', 'label' => 'Sign and submit application'])
     </form>
 @endsection

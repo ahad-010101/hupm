@@ -2,31 +2,33 @@
 
 namespace App\Http\Requests\Public;
 
-use App\Domain\Applications\ApplicationFileStore;
 use App\Domain\Applications\ApplicationService;
 use App\Http\Requests\BaseFormRequest;
 use App\Models\RentalApplication;
-use Illuminate\Validation\Validator;
 
 /**
- * Shared ground for the five application steps.  [WP-58]
+ * Shared ground for the application steps.  [WP-58]
  *
  * Anyone may post these, so they assume nothing. Two rules matter beyond the
  * field validation in each subclass:
  *
- * **Nothing sensitive is flashed.** On a validation failure Laravel puts the
- * submitted input into the session so the form can refill — and sessions are a
- * plaintext database table here (SESSION_ENCRYPT=false). A mistyped ZIP code
- * must not write somebody's Social Security number or date of birth into
- * `sessions`. Those two fields are re-typed instead, and the form says so.
- * The list that enforces this is `dontFlash()` in bootstrap/app.php — **not**
- * a `$dontFlash` property here, which looks like protection and does nothing:
- * the exception handler builds the redirect from its own list. AC-APP-06 is the
- * test that found that out.
+ * **Nothing typed is lost on a rejection (AC-APP-16).** On a validation failure
+ * Laravel flashes the submitted input to the session so the form refills. That
+ * includes the Social Security number and date of birth, which is safe only
+ * because sessions are encrypted (D-32, `SESSION_ENCRYPT=true`): the `sessions`
+ * row is ciphertext under APP_KEY, the same protection as the `ssn` column.
+ * Before D-32 those two were withheld from the flash and the applicant had to
+ * type them again, which read as the page wiping the section. Most rejections
+ * no longer reach the server at all — the forms carry `required` and `pattern`
+ * and the browser stops the post (no JavaScript, D-05).
  *
  * **Every rejection lands on a named step,** never back(), which follows the
  * Referer header and sends a phone that strips it to the home page with its
  * errors in a session it never sees.
+ *
+ * Files are not validated here. The Documents step judges each file on its own
+ * in ApplicationService::saveDocuments(), so one bad file cannot reject the
+ * others posted beside it (AC-APP-15).
  */
 abstract class ApplicationStepRequest extends BaseFormRequest
 {
@@ -41,40 +43,10 @@ abstract class ApplicationStepRequest extends BaseFormRequest
         return app(ApplicationService::class)->findDraft($this->cookie(ApplicationService::COOKIE));
     }
 
-    /** A single-file upload rule. */
-    protected function fileRule(): array
-    {
-        return [
-            'nullable',
-            'file',
-            'max:'.intdiv(ApplicationFileStore::MAX_BYTES, 1024),
-            'mimes:pdf,jpg,jpeg,png',
-        ];
-    }
-
-    /** Require a document of this kind unless one is already on the application. */
-    protected function requireUpload(Validator $validator, string $field, string $kind, string $message): void
-    {
-        $draft = $this->draft();
-
-        $alreadyHave = $draft !== null && app(ApplicationService::class)->hasDocument($draft, $kind);
-        $uploading = $this->hasFile($field) || (is_array($this->file($field)) && count(array_filter((array) $this->file($field))) > 0);
-
-        if (! $alreadyHave && ! $uploading) {
-            $validator->errors()->add($field, $message);
-        }
-    }
-
     /** @return array<string, string> */
     public function messages(): array
     {
-        $types = 'Upload a PDF, JPG or PNG. On an iPhone, choose "Most Compatible" under Settings → Camera → Formats, or take a screenshot of the photo.';
-
         return [
-            '*.mimes' => $types,
-            '*.*.mimes' => $types,
-            '*.max' => 'That file is over 10 MB. Try a smaller photo, or scan fewer pages into the PDF.',
-            '*.*.max' => 'One of those files is over 10 MB. Try a smaller photo, or scan fewer pages into the PDF.',
             '*.required' => 'Please fill this in.',
             '*.required_if' => 'Please fill this in.',
             '*.email' => 'Enter an email address we can reach you at.',

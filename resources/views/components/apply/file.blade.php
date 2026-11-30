@@ -61,6 +61,10 @@
     <input type="file" id="{{ $id }}" name="{{ $multiple ? $name.'[]' : $name }}"
            accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
            @if ($multiple) multiple @endif
+           {{-- Required only while nothing of this kind is saved, so the browser
+                asks for it before posting (AC-APP-16) yet never blocks somebody
+                who uploaded it on an earlier visit. --}}
+           @if ($required && ! $existing) required @endif
            @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
            @if ($error) aria-invalid="true" @endif
            class="mt-3 block w-full text-base file:mr-3 file:min-h-touch file:rounded-md file:border-0 file:bg-brand-600 file:px-4 file:text-base file:font-semibold file:text-white hover:file:bg-brand-700">

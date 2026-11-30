@@ -2,7 +2,13 @@
 
      The label is a real <label for>, the hint is wired by aria-describedby, and
      an error is announced by aria-invalid plus words — never colour alone
-     (UI §9). Everything the form needs works with JavaScript off (D-05). --}}
+     (UI §9). Everything the form needs works with JavaScript off (D-05).
+
+     `required`, `pattern`, `min` and `max` are real constraint attributes: the
+     browser stops the post and points at the field before anything is sent,
+     which is what keeps an applicant's answers in place (AC-APP-16). `title`
+     is what the browser shows beside a `pattern` it rejects, so it says what
+     to type. The server still checks everything. --}}
 @props([
     'name',
     'label',
@@ -14,6 +20,10 @@
     'inputmode' => null,
     'maxlength' => null,
     'prefix' => null,
+    'pattern' => null,
+    'title' => null,
+    'min' => null,
+    'max' => null,
 ])
 
 @php
@@ -44,6 +54,10 @@
                @if ($autocomplete) autocomplete="{{ $autocomplete }}" @endif
                @if ($inputmode) inputmode="{{ $inputmode }}" @endif
                @if ($maxlength) maxlength="{{ $maxlength }}" @endif
+               @if ($pattern) pattern="{{ $pattern }}" @endif
+               @if ($title) title="{{ $title }}" @endif
+               @if ($min !== null) min="{{ $min }}" @endif
+               @if ($max !== null) max="{{ $max }}" @endif
                @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
                @if ($error) aria-invalid="true" @endif
                class="block min-h-touch w-full border-gray-300 text-base shadow-sm focus:border-brand-600 focus:ring-brand-600 {{ $prefix ? 'rounded-r-md' : 'rounded-md' }} {{ $error ? 'border-overdue-fg' : '' }}">

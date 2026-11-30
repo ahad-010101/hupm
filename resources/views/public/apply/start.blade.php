@@ -55,7 +55,7 @@
                 <div class="mt-6 rounded-lg border-2 border-brand-600 bg-white p-5">
                     <p class="text-lg font-semibold">You have an application in progress</p>
                     <p class="mt-1 text-gray-700">
-                        {{ $draft->completed_steps }} of 5 steps finished.
+                        {{ $draft->completed_steps }} of {{ count(\App\Models\RentalApplication::STEPS) }} steps finished.
                     </p>
                     <a href="{{ route($continueRoute) }}"
                        class="mt-4 inline-flex min-h-touch items-center rounded-md bg-brand-600 px-6 text-base font-semibold text-white hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">

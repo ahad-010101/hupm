@@ -299,6 +299,10 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
             ->whereNumber('application')->middleware('throttle:30,1')->name('applications.reveal-ssn');
         // Signed for five minutes, like the document vault: a URL copied out of
         // the browser is dead before it is any use to somebody else.
+        // [AC-APP-17] The whole application as one ZIP. Signed for five
+        // minutes like the documents it contains.
+        Route::get('applications/{application}/download', [AdminApplicationController::class, 'download'])
+            ->whereNumber('application')->middleware('signed')->name('applications.download');
         Route::get('applications/{application}/documents/{document}', [AdminApplicationController::class, 'document'])
             ->whereNumber(['application', 'document'])->middleware('signed')->name('applications.documents.show');
 

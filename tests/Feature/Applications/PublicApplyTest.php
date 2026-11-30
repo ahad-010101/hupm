@@ -13,13 +13,14 @@ use Tests\Support\ApplicationFixtures as Fx;
 
 /*
 |--------------------------------------------------------------------------
-| The public rental application  [WP-58, reverses NG-7, D-05, D-31]
+| The public rental application  [WP-58, reverses NG-7, D-05, D-31, D-32]
 |--------------------------------------------------------------------------
 |
-| Five server-side steps, no JavaScript. What is asserted here is what a
+| Six server-side steps, no JavaScript. What is asserted here is what a
 | stranger can and cannot do with the form: start one, skip nothing, upload
-| only real PDFs and images, never have their SSN or date of birth written to
-| the session, and finish with a reference number.
+| only real PDFs and images — all on one step, keeping the good files when one
+| is refused — lose nothing they typed when a step is rejected, and finish
+| with a reference number.
 |
 */
 
@@ -89,10 +90,7 @@ it('AC-APP-04 saves step one, with the SSN and answers encrypted at rest', funct
     [$draft, $token] = Fx::draftThrough(0);
 
     asApplicant($this, $token)
-        ->post('/apply/personal', Fx::personalInput() + [
-            'photo_id' => Fx::png('licence.png'),
-            'ssn_card' => Fx::pdf('card.pdf'),
-        ])
+        ->post('/apply/personal', Fx::personalInput())
         ->assertSessionHasNoErrors()
         ->assertRedirect('/apply/employment');
 
@@ -108,43 +106,121 @@ it('AC-APP-04 saves step one, with the SSN and answers encrypted at rest', funct
 
     $fresh = $draft->refresh();
     expect($fresh->ssn)->toBe(Fx::SSN)
-        ->and($fresh->answerSet()['personal']['date_of_birth'])->toBe(Fx::DOB)
-        ->and($fresh->documents()->count())->toBe(2);
+        ->and($fresh->answerSet()['personal']['date_of_birth'])->toBe(Fx::DOB);
 });
 
-it('AC-APP-05 requires a photo ID and an SSN card', function () {
-    [, $token] = Fx::draftThrough(0);
+it('AC-APP-15 takes every document on one step, after Section 8', function () {
+    [, $early] = Fx::draftThrough(3);
+
+    // Not before the Section 8 answer is in.
+    asApplicant($this, $early)->get('/apply/documents')->assertRedirect('/apply/section-8');
+
+    [$draft, $token] = Fx::draftThrough(4);
+
+    asApplicant($this, $token)->get('/apply/documents')->assertOk()
+        ->assertSee('Photo ID')->assertSee('Social Security card')->assertSee('Proof of income')
+        ->assertSee('Step 5 of 6');
+
+    // The earlier steps no longer ask for files.
+    foreach (['/apply/personal', '/apply/employment', '/apply/section-8'] as $url) {
+        expect(asApplicant($this, $token)->get($url)->getContent())->not->toContain('type="file"', $url);
+    }
 
     asApplicant($this, $token)
-        ->post('/apply/personal', Fx::personalInput())
-        ->assertSessionHasErrors(['photo_id', 'ssn_card']);
+        ->post('/apply/documents', [
+            'photo_id' => Fx::png('licence.png'),
+            'ssn_card' => Fx::pdf('card.pdf'),
+            'income' => [Fx::pdf('stub-1.pdf'), Fx::pdf('stub-2.pdf')],
+            'voucher' => Fx::pdf('voucher.pdf'),
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/apply/review');
+
+    expect($draft->documents()->count())->toBe(5)
+        ->and($draft->refresh()->completed_steps)->toBe(5);
 });
 
-it('AC-APP-06 never flashes the SSN or date of birth into the session', function () {
+it('AC-APP-05 requires a photo ID, an SSN card and proof of income', function () {
+    [$draft, $token] = Fx::draftThrough(4);
+
+    asApplicant($this, $token)
+        ->post('/apply/documents', [])
+        ->assertRedirect('/apply/documents')
+        ->assertSessionHasErrors(['photo_id', 'ssn_card', 'income']);
+
+    expect($draft->refresh()->completed_steps)->toBe(4);
+});
+
+it('AC-APP-07 refuses PHP dressed up as a photo, and keeps the good files sent with it', function () {
+    [$draft, $token] = Fx::draftThrough(4);
+
+    asApplicant($this, $token)
+        ->post('/apply/documents', [
+            'photo_id' => Fx::shell('licence.jpg'),
+            'ssn_card' => Fx::png('card.png'),
+            'income' => [Fx::pdf('stub.pdf')],
+        ])
+        ->assertRedirect('/apply/documents')
+        ->assertSessionHasErrors(['photo_id' => 'licence.jpg does not look like a JPG file inside. Please check it and try again.'])
+        ->assertSessionDoesntHaveErrors(['ssn_card', 'income']);
+
+    // The shell is stored nowhere; the two good files are, so only the ID has
+    // to be chosen again.
+    expect($draft->documents()->pluck('kind')->sort()->values()->all())->toBe(['income', 'ssn_card'])
+        ->and($draft->refresh()->completed_steps)->toBe(4);
+
+    asApplicant($this, $token)
+        ->post('/apply/documents', ['photo_id' => Fx::png('licence.png')])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/apply/review');
+});
+
+it('AC-APP-08 requires proof of income', function () {
+    [, $token] = Fx::draftThrough(4);
+
+    asApplicant($this, $token)
+        ->post('/apply/documents', ['photo_id' => Fx::png(), 'ssn_card' => Fx::png('card.png')])
+        ->assertSessionHasErrors('income')
+        ->assertSessionDoesntHaveErrors(['photo_id', 'ssn_card']);
+});
+
+it('AC-APP-16 brings back everything typed, SSN and date of birth included, on a rejection', function () {
+    // D-32: safe only because the session is ciphertext.
+    expect(config('session.encrypt'))->toBeTrue();
+
     [, $token] = Fx::draftThrough(0);
 
     asApplicant($this, $token)
         ->post('/apply/personal', Fx::personalInput(['postal_code' => 'not a zip']))
+        ->assertRedirect('/apply/personal')
         ->assertSessionHasErrors('postal_code');
 
-    // Sessions are a plaintext table in production. A typo elsewhere on the
-    // page must not put these two into it.
-    expect(session()->getOldInput())->not->toHaveKey('ssn')
-        ->and(session()->getOldInput())->not->toHaveKey('date_of_birth')
+    expect(session()->getOldInput('ssn'))->toBe(Fx::SSN)
+        ->and(session()->getOldInput('date_of_birth'))->toBe(Fx::DOB)
         ->and(session()->getOldInput('first_name'))->toBe('Denise');
-});
-
-it('AC-APP-07 refuses PHP dressed up as a photo, and stores nothing', function () {
-    [$draft, $token] = Fx::draftThrough(0);
 
     asApplicant($this, $token)
-        ->post('/apply/personal', Fx::personalInput() + [
-            'photo_id' => Fx::shell('licence.jpg'),
-            'ssn_card' => Fx::png(),
-        ])
-        ->assertSessionHasErrors('photo_id');
+        ->get('/apply/personal')
+        ->assertSee('value="'.Fx::SSN.'"', false)
+        ->assertSee('value="'.Fx::DOB.'"', false)
+        ->assertSee('value="Denise"', false)
+        ->assertDontSee('enter them again');
+});
 
-    expect($draft->documents()->count())->toBe(0);
+it('AC-APP-16 lets the browser stop a missing answer before anything is sent', function () {
+    [, $token] = Fx::draftThrough(4);
+
+    foreach (['/apply/personal', '/apply/employment', '/apply/rental-history', '/apply/section-8', '/apply/documents'] as $url) {
+        $html = asApplicant($this, $token)->get($url)->assertOk()->getContent();
+
+        expect($html)->not->toContain('novalidate', $url)
+            ->and($html)->toContain(' required', $url);
+    }
+
+    $personal = asApplicant($this, $token)->get('/apply/personal')->getContent();
+
+    expect($personal)->toContain('pattern="\d{5}(-\d{4})?"')
+        ->and($personal)->toContain('pattern="\d{3}-?\d{2}-?\d{4}"');
 });
 
 it('keeps the SSN already given when the field is left blank on a return visit', function () {
@@ -162,18 +238,8 @@ it('rejects a Social Security number that was never issued', function () {
     [, $token] = Fx::draftThrough(0);
 
     asApplicant($this, $token)
-        ->post('/apply/personal', Fx::personalInput(['ssn' => '000-12-3456']) + [
-            'photo_id' => Fx::png(), 'ssn_card' => Fx::png(),
-        ])
+        ->post('/apply/personal', Fx::personalInput(['ssn' => '000-12-3456']))
         ->assertSessionHasErrors('ssn');
-});
-
-it('AC-APP-08 requires proof of income', function () {
-    [, $token] = Fx::draftThrough(1);
-
-    asApplicant($this, $token)
-        ->post('/apply/employment', ['employment_status' => 'retired', 'monthly_income' => '0'])
-        ->assertSessionHasErrors('income');
 });
 
 it('stores income as an exact decimal string, never a float', function () {
@@ -183,28 +249,56 @@ it('stores income as an exact decimal string, never a float', function () {
         ->post('/apply/employment', [
             'employment_status' => 'full_time', 'employer' => 'Acme', 'job_title' => 'Clerk',
             'employed_since' => '2020-01-01', 'employer_phone' => '404-555-0123',
-            'monthly_income' => '2450.1', 'income' => [Fx::pdf()],
+            'monthly_income' => '2450.1',
         ])
         ->assertSessionHasNoErrors();
 
     expect($draft->refresh()->answerSet()['employment']['monthly_income'])->toBe('2450.10');
 });
 
-it('AC-APP-09 asks for voucher details only when there is a voucher', function () {
-    [, $token] = Fx::draftThrough(3);
+it('AC-APP-09 asks for voucher details, and the voucher itself, only when there is a voucher', function () {
+    [$draft, $token] = Fx::draftThrough(3);
 
     asApplicant($this, $token)
         ->post('/apply/section-8', ['section8_status' => 'yes'])
         ->assertSessionHasErrors(['housing_authority', 'voucher_bedrooms']);
 
     asApplicant($this, $token)
+        ->post('/apply/section-8', ['section8_status' => 'yes', 'housing_authority' => 'Example HA', 'voucher_bedrooms' => '3'])
+        ->assertRedirect('/apply/documents');
+
+    asApplicant($this, $token)->get('/apply/documents')->assertSee('Voucher document');
+
+    asApplicant($this, $token)
         ->post('/apply/section-8', ['section8_status' => 'no'])
         ->assertSessionHasNoErrors()
-        ->assertRedirect('/apply/review');
+        ->assertRedirect('/apply/documents');
+
+    asApplicant($this, $token)->get('/apply/documents')->assertDontSee('Voucher document');
+
+    // And a crafted post cannot add one.
+    asApplicant($this, $token)->post('/apply/documents', [
+        'photo_id' => Fx::png(), 'ssn_card' => Fx::png('card.png'), 'income' => [Fx::pdf()],
+        'voucher' => Fx::pdf('voucher.pdf'),
+    ])->assertRedirect('/apply/review');
+
+    expect($draft->documents()->where('kind', 'voucher')->count())->toBe(0);
+});
+
+it('AC-APP-15 says what to do when the files together are too large to send', function () {
+    [, $token] = Fx::draftThrough(4);
+
+    // PHP drops the whole body above post_max_size; ValidatePostSize turns
+    // that into a 413 before routing. The applicant gets their step back.
+    $this->call('POST', '/apply/documents', server: ['CONTENT_LENGTH' => (string) (8 * 1024 ** 4)])
+        ->assertRedirect('/apply/documents?too_large=1');
+
+    asApplicant($this, $token)->get('/apply/documents?too_large=1')
+        ->assertSee('Those files were too large to send together');
 });
 
 it('AC-APP-10 submits, issues a reference, emails the applicant and spends the cookie', function () {
-    [$draft, $token] = Fx::draftThrough(4);
+    [$draft, $token] = Fx::draftThrough(5);
 
     asApplicant($this, $token)
         ->post('/apply/review', [
@@ -221,6 +315,7 @@ it('AC-APP-10 submits, issues a reference, emails the applicant and spends the c
 
     expect($application->status)->toBe('submitted')
         ->and($application->reference)->toBe('APP-1001')
+        ->and($application->completed_steps)->toBe(6)
         ->and($application->certification_version)->toBe('1.0')
         ->and(app(\App\Support\ApplicationCertification::class)->verify('1.0', $application->certification_sha256))->toBeTrue()
         ->and(DB::table('notification_logs')->where('template', 'application_received')->count())->toBe(1)
@@ -232,7 +327,7 @@ it('AC-APP-10 submits, issues a reference, emails the applicant and spends the c
 });
 
 it('AC-APP-11 refuses a signature that is not the legal name', function () {
-    [$draft, $token] = Fx::draftThrough(4);
+    [$draft, $token] = Fx::draftThrough(5);
 
     asApplicant($this, $token)
         ->post('/apply/review', [
@@ -245,7 +340,7 @@ it('AC-APP-11 refuses a signature that is not the legal name', function () {
 });
 
 it('refuses to submit without every certification ticked', function () {
-    [, $token] = Fx::draftThrough(4);
+    [, $token] = Fx::draftThrough(5);
 
     asApplicant($this, $token)
         ->post('/apply/review', ['referral_source' => 'website', 'typed_signature' => 'Denise Carter'])
@@ -253,7 +348,10 @@ it('refuses to submit without every certification ticked', function () {
 });
 
 it('refuses to submit while a required document is missing', function () {
-    [$draft] = Fx::draftThrough(4, withIncome: false);
+    // Every step done, then the pay stub removed by going back to Documents:
+    // the service still checks at signing.
+    [$draft] = Fx::draftThrough(5);
+    app(ApplicationService::class)->removeDocument($draft, $draft->documents()->where('kind', 'income')->value('id'));
 
     expect(fn () => app(ApplicationService::class)->submit($draft, 'Denise Carter', ['source' => 'website'], '1.1.1.1', 'x'))
         ->toThrow(InvalidArgumentException::class, 'proof of income');
@@ -269,21 +367,21 @@ it('D-31 sends an applicant whose session expired back to their application, not
 });
 
 it('lets an applicant remove a file they uploaded by mistake', function () {
-    [$draft, $token] = Fx::draftThrough(1);
+    [$draft, $token] = Fx::draftThrough(5);
     $document = $draft->documents()->first();
 
     asApplicant($this, $token)
-        ->post("/apply/documents/{$document->id}/remove", ['return_to' => 'personal'])
-        ->assertRedirect('/apply/personal');
+        ->post("/apply/documents/{$document->id}/remove")
+        ->assertRedirect('/apply/documents');
 
-    expect($draft->documents()->count())->toBe(1);
+    expect($draft->documents()->count())->toBe(2);
     Storage::disk('local')->assertMissing($document->stored_path);
 });
 
 it('reads no tenant table and loads no script', function () {
-    [, $token] = Fx::draftThrough(4);
+    [, $token] = Fx::draftThrough(5);
 
-    foreach (['/apply', '/apply/personal', '/apply/employment', '/apply/rental-history', '/apply/section-8', '/apply/review'] as $url) {
+    foreach (['/apply', '/apply/personal', '/apply/employment', '/apply/rental-history', '/apply/section-8', '/apply/documents', '/apply/review'] as $url) {
         $html = asApplicant($this, $token)->get($url)->assertOk()->getContent();
 
         expect($html)->not->toContain('<script', $url)

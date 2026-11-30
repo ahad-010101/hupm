@@ -21,7 +21,7 @@
         <p class="mt-1 text-lg text-gray-700">Step {{ $stepNumber }} of {{ count($steps) }}</p>
 
         <nav aria-label="Application progress" class="mt-4">
-            <ol class="grid grid-cols-5 gap-1">
+            <ol class="grid grid-cols-6 gap-1">
                 @foreach ($steps as $key => $label)
                     @php
                         $n = $loop->iteration;
@@ -61,9 +61,11 @@
                     @endforeach
                 </ul>
                 <p class="mt-2 text-gray-800">
-                    What you typed is still here, except your Social Security number and date of
-                    birth — for your safety those are never kept in a half-sent form. Please
-                    enter them again.
+                    @if ($step === 'documents')
+                        Files marked with a tick are saved. Choose again only the files named above.
+                    @else
+                        Everything you typed is still here. Fix the items above and continue.
+                    @endif
                 </p>
             </div>
         @endif
