@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Public\ApplicationController;
 use App\Http\Controllers\Public\ContactController;
 use App\Http\Controllers\Public\HealthController;
 use App\Http\Controllers\Public\PageController;
@@ -50,6 +51,48 @@ Route::post('/contact', [ContactController::class, 'store'])
     // telephone rather than leaving somebody with no way to reach the office.
     ->middleware('throttle:contact')
     ->name('public.contact.send');
+
+/*
+ | Online rental application (WP-58, reverses NG-7).
+ |
+ | Five steps, each its own GET and POST, so the form works with no JavaScript
+ | (D-05) and a dropped connection costs one step rather than the whole thing.
+ | A named route per step rather than one `{step}` parameter: every FormRequest
+ | redirects to an exact named route on failure, never back() — which follows
+ | the Referer header and lands a phone with it stripped on the home page.
+ |
+ | Reads no tenant table. An application becomes a tenant only on the admin
+ | side, by a person (AC-PUB-01 stays structural).
+ */
+Route::controller(ApplicationController::class)
+    ->prefix('apply')
+    ->name('public.apply.')
+    ->group(function () {
+        Route::get('/', 'start')->name('start');
+        Route::post('/', 'begin')->middleware('throttle:applications')->name('begin');
+
+        Route::get('/personal', 'personal')->name('personal');
+        Route::post('/personal', 'savePersonal')->middleware('throttle:applications')->name('personal.save');
+
+        Route::get('/employment', 'employment')->name('employment');
+        Route::post('/employment', 'saveEmployment')->middleware('throttle:applications')->name('employment.save');
+
+        Route::get('/rental-history', 'rentalHistory')->name('rental-history');
+        Route::post('/rental-history', 'saveRentalHistory')->middleware('throttle:applications')->name('rental-history.save');
+
+        Route::get('/section-8', 'sectionEight')->name('section-8');
+        Route::post('/section-8', 'saveSectionEight')->middleware('throttle:applications')->name('section-8.save');
+
+        Route::get('/review', 'review')->name('review');
+        Route::post('/review', 'submit')
+            ->middleware(['throttle:applications', 'throttle:application-submissions'])
+            ->name('submit');
+
+        Route::post('/documents/{document}/remove', 'removeDocument')
+            ->whereNumber('document')->middleware('throttle:applications')->name('documents.remove');
+
+        Route::get('/submitted', 'submitted')->name('submitted');
+    });
 
 Route::get('/privacy', PageController::class)->defaults('slug', 'privacy')->name('public.privacy');
 

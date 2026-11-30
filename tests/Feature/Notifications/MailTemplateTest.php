@@ -53,6 +53,7 @@ function templateData(): array
         'headline' => 'Snow and ice expected.',
         'expiresAt' => '5 September 2026',
         'subject' => 'Scheduled maintenance',
+        'reference' => 'APP-1001',
     ];
 }
 
@@ -65,12 +66,18 @@ it('renders all twelve templates', function (NotificationTemplate $template) {
         ->and(trim($rendered))->not->toBe('');
 })->with(NotificationTemplate::cases());
 
-it('covers every trigger named in FR-NTF-01', function () {
+it('covers every trigger named in FR-NTF-01, plus the WP-58 applicant receipt', function () {
     // Twelve triggers: welcome/set password, password reset, rent due, payment
     // receipt, payment returned, late fee posted, Management Review,
     // maintenance status change, notice issued, signature request, signature
     // completed, weather alert.
-    expect(NotificationTemplate::cases())->toHaveCount(12);
+    //
+    // Thirteen since WP-58 added application_received — changed on purpose,
+    // and the count stays pinned so the next one is a decision too. It is held
+    // to every rule below, including never naming the housing authority: an
+    // applicant who told us they hold a voucher still gets an email that does
+    // not repeat it.
+    expect(NotificationTemplate::cases())->toHaveCount(13);
 });
 
 it('UI §8 never tells a tenant a payment failed', function (NotificationTemplate $template) {

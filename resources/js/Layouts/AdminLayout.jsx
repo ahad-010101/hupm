@@ -15,6 +15,7 @@ import {
     ExclamationTriangleIcon,
     FolderIcon,
     HomeIcon,
+    InboxArrowDownIcon,
     MegaphoneIcon,
     PencilSquareIcon,
     ReceiptPercentIcon,
@@ -44,6 +45,9 @@ const NAV_GROUPS = [
         items: [
             { href: '/admin/properties', label: 'Properties', icon: BuildingOffice2Icon },
             { href: '/admin/tenants', label: 'Tenants', icon: UsersIcon },
+            // [WP-58] Not in UI §2.3 — applications did not exist (NG-7). Beside
+            // Tenants because an approved application becomes one.
+            { href: '/admin/applications', label: 'Applications', icon: InboxArrowDownIcon },
             { href: '/admin/leases', label: 'Leases', icon: DocumentTextIcon },
         ],
     },

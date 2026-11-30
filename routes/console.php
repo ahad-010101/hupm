@@ -5,6 +5,7 @@ use App\Jobs\EvaluateDelinquency;
 use App\Jobs\PollWeatherAlerts;
 use App\Jobs\PostLateFees;
 use App\Jobs\PostScheduledCharges;
+use App\Jobs\PruneApplications;
 use App\Jobs\ReconcilePayments;
 use App\Jobs\SendSystemAlerts;
 use App\Support\SystemHealth;
@@ -117,6 +118,18 @@ Schedule::job(new SendSystemAlerts)
     ->hourly()
     ->withoutOverlapping()
     ->name('send-system-alerts');
+
+/*
+ | Rental applications (WP-58). 03:15, clear of the 01:00–02:30 money jobs it
+ | has nothing to do with. Deletes abandoned drafts after 30 days, and decided
+ | applications only if `applications.retention_days` is set — blank, the
+ | client's choice, means it records a skip and keeps them.
+ */
+Schedule::job(new PruneApplications)
+    ->dailyAt('03:15')
+    ->timezone(config('app.business_timezone', 'America/New_York'))
+    ->withoutOverlapping()
+    ->name('prune-applications');
 
 /*
  | Scheduler heartbeat (API-PUB-07). Proof the one cron entry is still firing.

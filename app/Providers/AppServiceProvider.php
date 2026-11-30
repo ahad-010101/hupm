@@ -42,6 +42,18 @@ class AppServiceProvider extends ServiceProvider
 
     public const CONTACT_MESSAGES_PER_HOUR = 3;
 
+    /**
+     * [WP-58] Rental application step posts, per address per hour.
+     *
+     * Generous, because one honest applicant posts five steps and goes back to
+     * fix a few, and a household in a library may share an address. It exists
+     * to stop a script filling the disk with uploads, not to ration a person.
+     */
+    public const APPLICATION_STEPS_PER_HOUR = 60;
+
+    /** [WP-58] Completed applications, per address per day. A family applying for two homes fits. */
+    public const APPLICATION_SUBMISSIONS_PER_DAY = 5;
+
     public const PASSWORD_RESETS_PER_HOUR = 3;
 
     public const AUTHENTICATED_REQUESTS_PER_MINUTE = 120;
@@ -116,6 +128,24 @@ class AppServiceProvider extends ServiceProvider
                 ->withInput($request->except('message'))
                 ->withErrors(['message' => 'That is several messages in a short time. '
                     .'Please telephone the office if this is urgent.'])));
+
+        /*
+         | Rental applications (WP-58). Keyed on the IP, like the contact form,
+         | because an applicant has no account to key on. Both refusals send the
+         | person back to the start page with a sentence and the office number —
+         | never a bare 429 on a phone halfway through a form.
+        */
+        RateLimiter::for('applications', fn ($request) => Limit::perHour(self::APPLICATION_STEPS_PER_HOUR)
+            ->by('apply:'.$request->ip())
+            ->response(fn () => redirect()->route('public.apply.start')
+                ->withErrors(['apply' => 'That is a lot of activity in a short time. Please wait an hour '
+                    .'and continue — what you have saved is kept — or telephone the office.'])));
+
+        RateLimiter::for('application-submissions', fn ($request) => Limit::perDay(self::APPLICATION_SUBMISSIONS_PER_DAY)
+            ->by('apply-submit:'.$request->ip())
+            ->response(fn () => redirect()->route('public.apply.start')
+                ->withErrors(['apply' => 'Several applications have already been sent from here today. '
+                    .'Please telephone the office if you need to apply for another home.'])));
 
         /*
          | Password reset requests (TDD 6.2). Three an hour per ADDRESS.

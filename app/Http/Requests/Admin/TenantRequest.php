@@ -38,6 +38,17 @@ class TenantRequest extends BaseFormRequest
             'emergency_contact_phone' => ['nullable', 'string', 'max:30'],
             'notes' => ['nullable', 'string', 'max:65535'],
             'status' => ['required', Rule::in(['active', 'former'])],
+
+            // [WP-58] Set when this tenant is being created from an approved
+            // rental application, so the two get linked. Only an approved one
+            // not already turned into a tenant — a second press of the button
+            // must not link the same applicant to two tenant records.
+            'rental_application_id' => [
+                'nullable', 'integer',
+                Rule::exists('rental_applications', 'id')
+                    ->where('status', 'approved')
+                    ->whereNull('tenant_id'),
+            ],
         ];
     }
 

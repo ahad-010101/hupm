@@ -31,6 +31,11 @@ enum NotificationTemplate: string
     case SignatureCompleted = 'signature_completed';
     case WeatherAlert = 'weather_alert';
 
+    // [WP-58] The thirteenth, and the only one addressed to somebody who is not
+    // a resident. It says what was received and what happens next — never how
+    // the application was judged, which a person tells them.
+    case ApplicationReceived = 'application_received';
+
     /** @param array<string, mixed> $data */
     public function subject(array $data = []): string
     {
@@ -51,6 +56,8 @@ enum NotificationTemplate: string
             self::SignatureRequest => 'A document needs your signature',
             self::SignatureCompleted => 'Your signed document',
             self::WeatherAlert => 'Weather alert for your area',
+            self::ApplicationReceived => 'We received your rental application'
+                .(isset($data['reference']) ? ' ('.$data['reference'].')' : ''),
         };
     }
 

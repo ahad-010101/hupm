@@ -9,6 +9,7 @@ use App\Models\Lease;
 use App\Models\MaintenanceRequest as Ticket;
 use App\Models\Payment;
 use App\Models\PaymentProfile;
+use App\Models\RentalApplication;
 use App\Models\User;
 use App\Support\AuditLogger;
 use App\Support\BusinessCalendar;
@@ -18,7 +19,7 @@ use InvalidArgumentException;
 /**
  * What needs a person today.  [FR-ADM-01, UI §3.7, AC-ADM-02]
  *
- * Six kinds, one list, most urgent first — and **above everything else on the
+ * Seven kinds (six from AC-ADM-02, plus new applications since WP-58), one list, most urgent first — and **above everything else on the
  * dashboard**, which is the one layout instruction UI §3.7 gives twice. The
  * ordering is not decoration: an untriaged emergency and a lease expiring in
  * eighty days are not the same kind of fact, and a screen that sorts them by
@@ -51,6 +52,9 @@ class ExceptionFeed
     public const KIND_UNMATCHED_PAYMENT = 'unmatched_payment';
 
     public const KIND_MANAGEMENT_REVIEW = 'management_review';
+
+    /** [WP-58] Self-clearing: it leaves the list when review starts. */
+    public const KIND_NEW_APPLICATION = 'new_application';
 
     /**
      * The only two kinds a person may wave away.
@@ -88,6 +92,7 @@ class ExceptionFeed
             ...$this->noticesOfChange(),
             ...$this->unmatchedPayments(),
             ...$this->newlyInManagementReview(),
+            ...$this->newApplications(),
         ];
     }
 
@@ -371,6 +376,39 @@ class ExceptionFeed
             ->where('kind', $kind)
             ->pluck('subject_id')
             ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Rental applications nobody has opened yet.  [WP-58]
+     *
+     * Last in urgency: an applicant waiting a day is not a resident with water
+     * coming through the ceiling. Not acknowledgeable — it clears itself the
+     * moment somebody presses "Start review", which is the work this is asking
+     * for; dismissing it instead would leave an applicant unanswered.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function newApplications(): array
+    {
+        return RentalApplication::query()
+            ->where('status', RentalApplication::STATUS_SUBMITTED)
+            ->orderBy('submitted_at')
+            ->get(['id', 'reference', 'applicant_name', 'property_choice', 'submitted_at'])
+            ->map(fn (RentalApplication $application) => [
+                'kind' => self::KIND_NEW_APPLICATION,
+                'subject_id' => $application->id,
+                'title' => 'New rental application',
+                'detail' => trim(sprintf(
+                    '%s — %s%s',
+                    $application->reference,
+                    $application->applicant_name,
+                    $application->property_choice ? ', '.$application->property_choice : '',
+                )),
+                'href' => "/admin/applications/{$application->id}",
+                'since' => $application->submitted_at?->toIso8601String(),
+                'acknowledgeable' => false,
+            ])
             ->all();
     }
 

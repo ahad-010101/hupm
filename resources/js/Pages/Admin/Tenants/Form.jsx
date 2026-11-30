@@ -3,19 +3,27 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import FormField from '@/Components/FormField';
 import Alert from '@/Components/Alert';
 
-/** Tenant create/edit.  [FR-REG-02, Q-4] */
-export default function Form({ tenant }) {
+/**
+ * Tenant create/edit.  [FR-REG-02, Q-4]
+ *
+ * [WP-58] Arriving from an approved rental application, the contact details
+ * are filled in and the two records are linked on save. Nothing else carries
+ * over — the applicant's ID and SSN card stay encrypted with the application.
+ */
+export default function Form({ tenant, fromApplication = null }) {
     const editing = Boolean(tenant);
+    const source = tenant ?? fromApplication;
 
     const { data, setData, post, patch, processing, errors } = useForm({
-        first_name: tenant?.first_name ?? '',
-        last_name: tenant?.last_name ?? '',
-        email: tenant?.email ?? '',
-        phone: tenant?.phone ?? '',
+        first_name: source?.first_name ?? '',
+        last_name: source?.last_name ?? '',
+        email: source?.email ?? '',
+        phone: source?.phone ?? '',
         emergency_contact_name: tenant?.emergency_contact_name ?? '',
         emergency_contact_phone: tenant?.emergency_contact_phone ?? '',
-        notes: tenant?.notes ?? '',
+        notes: source?.notes ?? '',
         status: tenant?.status ?? 'active',
+        rental_application_id: fromApplication?.id ?? null,
     });
 
     const submit = (e) => {
@@ -26,6 +34,19 @@ export default function Form({ tenant }) {
     return (
         <AdminLayout header={editing ? `Edit ${tenant.first_name} ${tenant.last_name}` : 'Add tenant'}>
             <Head title={editing ? 'Edit tenant' : 'Add tenant'} />
+
+            {fromApplication && (
+                <Alert tone="info" className="mb-4 max-w-3xl">
+                    Filled in from rental application {fromApplication.reference}. Check the details, then save —
+                    the application will be linked to this tenant record. Set up the lease afterwards.
+                </Alert>
+            )}
+            {errors.rental_application_id && (
+                <Alert tone="error" className="mb-4 max-w-3xl">
+                    That application has already become a tenant record, or is no longer approved. Open it from
+                    Applications to check.
+                </Alert>
+            )}
 
             <form onSubmit={submit} noValidate className="max-w-3xl">
                 <div className="grid gap-x-4 sm:grid-cols-2">

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AddressLookupController;
+use App\Http\Controllers\Admin\ApplicationController as AdminApplicationController;
 use App\Http\Controllers\Admin\ArrangementController;
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\BulkChargeController;
@@ -275,6 +276,31 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
         // a phone number, and it sends email.
         Route::resource('tenants', TenantController::class);
         Route::post('tenants/{tenant}/invite', [TenantController::class, 'invite'])->name('tenants.invite');
+
+        // Rental applications (WP-58, reverses NG-7). No create or edit: an
+        // application is the applicant's words, and the office records a
+        // decision about it rather than rewriting it.
+        Route::get('applications', [AdminApplicationController::class, 'index'])->name('applications.index');
+        Route::get('applications/{application}', [AdminApplicationController::class, 'show'])
+            ->whereNumber('application')->name('applications.show');
+        Route::post('applications/{application}/review', [AdminApplicationController::class, 'review'])
+            ->whereNumber('application')->name('applications.review');
+        Route::post('applications/{application}/approve', [AdminApplicationController::class, 'approve'])
+            ->whereNumber('application')->name('applications.approve');
+        Route::post('applications/{application}/decline', [AdminApplicationController::class, 'decline'])
+            ->whereNumber('application')->name('applications.decline');
+        Route::post('applications/{application}/withdraw', [AdminApplicationController::class, 'withdraw'])
+            ->whereNumber('application')->name('applications.withdraw');
+        Route::delete('applications/{application}', [AdminApplicationController::class, 'destroy'])
+            ->whereNumber('application')->name('applications.destroy');
+        // [D-30] JSON, read once by the page and never stored: not a flash
+        // message, because sessions are a plaintext table.
+        Route::post('applications/{application}/reveal-ssn', [AdminApplicationController::class, 'revealSsn'])
+            ->whereNumber('application')->middleware('throttle:30,1')->name('applications.reveal-ssn');
+        // Signed for five minutes, like the document vault: a URL copied out of
+        // the browser is dead before it is any use to somebody else.
+        Route::get('applications/{application}/documents/{document}', [AdminApplicationController::class, 'document'])
+            ->whereNumber(['application', 'document'])->middleware('signed')->name('applications.documents.show');
 
         // Ledger (WP-09 engine, WP-12 view pulled forward by D-16). There is
         // deliberately no PUT/PATCH/DELETE here: corrections are reversing

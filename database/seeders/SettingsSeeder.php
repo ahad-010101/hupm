@@ -69,6 +69,12 @@ class SettingsSeeder extends Seeder
             ['retention.tickets_days', '0', 'int', true, 'Q-16. 0 = retain indefinitely.'],
             ['retention.signed_documents_days', '0', 'int', true, 'Q-16. 0 = retain indefinitely.'],
 
+            // ── Online applications (WP-58, reverses NG-7) ──────────────────
+            ['applications.enabled', 'false', 'bool', true,
+                'WP-58. Whether /apply takes applications. Ships off until the privacy notice is published.'],
+            ['applications.retention_days', '', 'string', true,
+                'WP-58. Days a declined or withdrawn application is kept before deletion. Blank means never (client decision, 2026-11-30).'],
+
             // ── Company details (not gated, but must be set before go-live) ──
             ['company.timezone', 'America/New_York', 'string', false,
                 'D-07. Every business date resolves here via BusinessCalendar. Storage stays UTC.'],

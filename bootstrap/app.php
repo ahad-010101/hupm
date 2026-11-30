@@ -92,10 +92,33 @@ return Application::configure(basePath: dirname(__DIR__))
         // (invariant I-9, BR-20). Policies throw ModelNotFound for this reason.
         $exceptions->dontReport(ImmutableRecordException::class);
 
+        // [WP-58, D-30] Never flashed back into the session on a validation
+        // failure. Sessions are a plaintext database table here
+        // (SESSION_ENCRYPT=false), so a mistyped ZIP code on the rental
+        // application would otherwise write the applicant's Social Security
+        // number into `sessions`. It has to be here: a FormRequest's own
+        // $dontFlash is not what the handler reads when it builds the redirect —
+        // AC-APP-06 proved that by failing with it set there.
+        $exceptions->dontFlash([
+            'current_password', 'password', 'password_confirmation',
+            'ssn', 'date_of_birth', 'typed_signature',
+        ]);
+
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
             $status = $response->getStatusCode();
 
             if ($status === 419) {
+                // [DEVIATION D-31] An applicant is not signed in and has no
+                // account. Sending them to the tenant login would strand
+                // somebody halfway through a form on a page that can do nothing
+                // for them. Their saved steps live on the draft, reached by
+                // their cookie, so the start page offers to carry on.
+                if ($request->routeIs('public.apply.*')) {
+                    return redirect()->route('public.apply.start')
+                        ->with('status', 'Your session timed out. Everything up to your last '
+                            .'completed step is saved — choose Continue to carry on.');
+                }
+
                 // Session expired. Say what happened and what to do — never a
                 // bare "page expired".
                 return redirect()->guest(route('login'))

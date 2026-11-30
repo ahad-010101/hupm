@@ -21,6 +21,7 @@ const KINDS = {
     noc_flag: { label: 'Bank details', tone: 'border-l-due-fg bg-white', glyph: '⚑' },
     unmatched_payment: { label: 'Unmatched', tone: 'border-l-due-fg bg-white', glyph: '?' },
     management_review: { label: 'Management review', tone: 'border-l-due-fg bg-white', glyph: '◉' },
+    new_application: { label: 'New application', tone: 'border-l-brand-600 bg-white', glyph: '✉' },
 };
 
 function AcknowledgeButton({ item }) {

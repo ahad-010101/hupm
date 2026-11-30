@@ -342,6 +342,31 @@ class SettingsCatalogue
                 'min' => 0,
                 'max' => 3650,
             ],
+
+            /*
+             | Online applications.  [WP-58]
+             */
+            'applications.enabled' => [
+                'group' => 'Applications',
+                'label' => 'Take rental applications online',
+                'help' => 'Opens the application form at /apply. While off, the page says the office '
+                    .'is not taking online applications yet and shows no form.',
+                'input' => 'bool',
+                'warning' => 'The form asks for a Social Security number and photo ID. Do not switch '
+                    .'this on until the privacy notice at /privacy has been published and says what '
+                    .'an application collects and why.',
+            ],
+            'applications.retention_days' => [
+                'group' => 'Applications',
+                'label' => 'Delete declined and withdrawn applications after (days)',
+                'help' => 'Blank keeps them indefinitely. When set, a nightly job deletes the '
+                    .'application and its uploaded ID, SSN card and pay stubs once this many days '
+                    .'have passed since the decision. Approved applications are never deleted by it.',
+                'input' => 'text',
+                'pattern' => '/^(\d{1,5})?$/',
+                'warning' => 'Kept indefinitely, copies of photo ID and Social Security cards only '
+                    .'accumulate. Ask the attorney how long a decision needs to stay defensible.',
+            ],
         ];
     }
 

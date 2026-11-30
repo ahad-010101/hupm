@@ -76,7 +76,14 @@ class DocumentVault
 
     private const DISK = 'local';
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        // The checks themselves live in UploadGate since WP-58, so the rental
+        // application takes files from strangers under the same rules this
+        // vault does. Behaviour here is unchanged — DocumentVaultTest and
+        // FileUploadTest are what prove it.
+        private readonly UploadGate $gate,
+    ) {}
 
     /**
      * File a new document.
@@ -270,76 +277,20 @@ class DocumentVault
         return [$path, Storage::disk(self::DISK)->size($path), $mime];
     }
 
-    /**
-     * Rebuild a JPEG or PNG from its pixels.
-     *
-     * The output has no EXIF, so no GPS coordinates of the home someone
-     * photographed, and no comment field to hide a payload in. Anything that
-     * is not an image GD can decode is rejected here rather than stored — a
-     * file claiming to be a JPEG that GD cannot read is not a JPEG.
-     */
+    /** Rebuild a JPEG or PNG from its pixels (UploadGate). */
     private function reencodeImage(UploadedFile $file, string $mime): ?string
     {
-        if (! in_array($mime, ['image/jpeg', 'image/png'], true)) {
-            return null;
-        }
-
-        $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
-
-        if ($image === false) {
-            throw new InvalidArgumentException(
-                'That image could not be read. Please re-save it and try again.'
-            );
-        }
-
-        // PNG keeps its alpha channel; a scanned signature on transparency
-        // would otherwise come back with a black background.
-        if ($mime === 'image/png') {
-            imagealphablending($image, false);
-            imagesavealpha($image, true);
-        }
-
-        ob_start();
-        $mime === 'image/png' ? imagepng($image, null, 6) : imagejpeg($image, null, 90);
-        $bytes = (string) ob_get_clean();
-
-        imagedestroy($image);
-
-        return $bytes;
+        return $this->gate->reencodeImage($file, $mime);
     }
 
     private function assertAcceptable(UploadedFile $file): void
     {
-        if ($file->getSize() > self::MAX_BYTES) {
-            $tenths = intdiv((int) $file->getSize() * 10, 1048576);
-
-            throw new InvalidArgumentException(sprintf(
-                '%s is %d.%d MB. Documents have to be under %d MB.',
-                $file->getClientOriginalName(),
-                intdiv($tenths, 10),
-                $tenths % 10,
-                intdiv(self::MAX_BYTES, 1048576),
-            ));
-        }
-
-        $extension = strtolower($file->getClientOriginalExtension());
-        $mime = (string) $file->getMimeType();
-
-        // Both, and they have to agree. A .pdf that reports image/jpeg is
-        // either a mistake or an attempt, and neither gets stored.
-        if (! array_key_exists($extension, self::ACCEPTED)) {
-            throw new InvalidArgumentException(
-                'Only PDF, JPG, PNG and DOCX files can be filed here.'
-            );
-        }
-
-        if (! in_array($mime, self::ACCEPTED[$extension], true)) {
-            throw new InvalidArgumentException(sprintf(
-                '%s does not look like a %s file inside. Please check it and try again.',
-                $file->getClientOriginalName(),
-                strtoupper($extension),
-            ));
-        }
+        $this->gate->assertAcceptable(
+            $file,
+            self::ACCEPTED,
+            self::MAX_BYTES,
+            'Only PDF, JPG, PNG and DOCX files can be filed here.',
+        );
     }
 
     private function assertCategory(string $category): void

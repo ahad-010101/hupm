@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Applications\ApplicationService;
 use App\Domain\Auth\InvitationService;
 use App\Domain\Ledger\BalanceCalculator;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TenantRequest;
+use App\Models\RentalApplication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AuditLogger;
@@ -86,16 +88,45 @@ class TenantController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('Admin/Tenants/Form', ['tenant' => null]);
+        // [WP-58] "Create tenant record" on an approved application lands here
+        // with ?application=, and the form arrives filled in. Only contact
+        // details carry over: the ID and SSN card stay encrypted with the
+        // application rather than being copied into the plaintext tenant vault.
+        $application = $request->integer('application')
+            ? RentalApplication::query()
+                ->whereKey($request->integer('application'))
+                ->where('status', RentalApplication::STATUS_APPROVED)
+                ->whereNull('tenant_id')
+                ->first()
+            : null;
+
+        $personal = $application?->answerSet()['personal'] ?? [];
+
+        return Inertia::render('Admin/Tenants/Form', [
+            'tenant' => null,
+            'fromApplication' => $application ? [
+                'id' => $application->id,
+                'reference' => $application->reference,
+                'first_name' => $personal['first_name'] ?? '',
+                'last_name' => $personal['last_name'] ?? '',
+                'email' => $application->email,
+                'phone' => $application->phone,
+                'notes' => "From rental application {$application->reference}.",
+            ] : null,
+        ]);
     }
 
-    public function store(TenantRequest $request, AuditLogger $audit): RedirectResponse
+    public function store(TenantRequest $request, AuditLogger $audit, ApplicationService $applications): RedirectResponse
     {
         $tenant = Tenant::create($request->attributesForModel());
 
         $audit->record('tenant.created', $tenant, $request->attributesForModel());
+
+        if ($applicationId = $request->validated('rental_application_id')) {
+            $applications->linkTenant(RentalApplication::findOrFail($applicationId), $tenant);
+        }
 
         return redirect()
             ->route('admin.tenants.show', $tenant)
