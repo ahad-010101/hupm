@@ -219,3 +219,57 @@ describe('removing a section', () => {
         expect(routerDelete).not.toHaveBeenCalled();
     });
 });
+
+describe('D-34 the Text block has a formatting toolbar, not an HTML box', () => {
+    const proseProps = () =>
+        props({
+            catalogue: {
+                ...CATALOGUE,
+                prose: {
+                    label: 'Text',
+                    blurb: 'A heading and some paragraphs.',
+                    fields: {
+                        heading: { label: 'Heading', input: 'text', max: 120 },
+                        body: { label: 'Body', input: 'rich', max: 20000 },
+                    },
+                },
+            },
+            sections: [
+                {
+                    id: 3,
+                    type: 'prose',
+                    label: 'Text',
+                    summary: 'Privacy Policy',
+                    is_enabled: true,
+                    payload: { heading: 'Privacy Policy', body: '<p>We value your privacy.</p><ul><li>Name</li></ul>' },
+                },
+            ],
+        });
+
+    it('shows the stored text in an editor with a labelled toolbar', () => {
+        render(<Edit {...proseProps()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+        const body = screen.getByRole('textbox', { name: 'Body' });
+        expect(body).toHaveTextContent('We value your privacy.');
+        expect(body.querySelector('ul li')).toHaveTextContent('Name');
+
+        for (const name of ['Bold', 'Italic', 'Sub-heading', 'Bullet list', 'Numbered list', 'Link', 'Remove link']) {
+            expect(screen.getByRole('button', { name })).toBeInTheDocument();
+        }
+
+        // The Body is an editable area, not a box of raw HTML.
+        expect(body.tagName).not.toBe('TEXTAREA');
+        expect(body).toHaveAttribute('contenteditable', 'true');
+        expect(screen.getByText(/of 20,000 characters/)).toBeInTheDocument();
+    });
+
+    it('reports the active formatting as pressed, not by colour alone', () => {
+        render(<Edit {...proseProps()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+        const bullet = screen.getByRole('button', { name: 'Bullet list' });
+        expect(bullet).toHaveAttribute('aria-pressed');
+        expect(screen.getByRole('button', { name: 'Remove link' })).toBeDisabled();
+    });
+});

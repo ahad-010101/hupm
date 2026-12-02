@@ -105,6 +105,11 @@ Route::controller(ApplicationController::class)
 Route::get('/privacypolicy', PageController::class)->defaults('slug', 'privacy')->name('public.privacy');
 Route::permanentRedirect('/privacy', '/privacypolicy');
 
+// /help shows the same policy (client, 2 Dec 2026): it carries the HELP and
+// STOP messaging terms. Served from the same content row rather than a copy,
+// so one edit in the website editor updates both addresses.
+Route::get('/help', PageController::class)->defaults('slug', 'privacy')->name('public.help');
+
 Route::get('/terms', PageController::class)->defaults('slug', 'terms')->name('public.terms');
 
 /*

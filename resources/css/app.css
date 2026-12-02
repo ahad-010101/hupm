@@ -162,3 +162,37 @@
         scroll-behavior: auto !important;
     }
 }
+
+/*
+|--------------------------------------------------------------------------
+| Text blocks  [D-27, D-34]
+|--------------------------------------------------------------------------
+|
+| The website editor's Text block stores sanitised HTML: paragraphs, bold,
+| italics, lists, h3 sub-headings and links (HtmlSanitiser's allowlist).
+| Tailwind's reset removes list markers and heading sizes, so without these a
+| policy's bullet points render as bare lines. CSS only — the public site
+| loads no JavaScript (D-05). Unlayered, like everything else in this
+| file (see Motion above).
+|
+*/
+.prose-public ul {
+    @apply list-disc space-y-2 pl-6;
+}
+
+.prose-public ol {
+    @apply list-decimal space-y-2 pl-6;
+}
+
+.prose-public h3 {
+    @apply pt-4 text-xl font-semibold text-gray-900;
+}
+
+.prose-public a {
+    @apply font-medium text-brand-700 underline underline-offset-2 hover:text-brand-600 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600;
+}
+
+.prose-public strong,
+.prose-public b {
+    @apply font-semibold text-gray-900;
+}

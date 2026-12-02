@@ -239,6 +239,27 @@ it('strips a script out of submitted copy before it is stored', function () {
     expect($section)->not->toBeNull();
 });
 
+it('D-34 refuses a Text body over the limit rather than cutting it, and saves a long one whole', function () {
+    $this->actingAs($this->admin)->post('/admin/website/about/sections', ['type' => 'prose']);
+    $prose = $this->page->sections()->where('type', 'prose')->sole();
+    $before = $prose->field('body');
+
+    $save = fn (string $body) => $this->actingAs($this->admin)
+        ->patch("/admin/website/about/sections/{$prose->id}", [
+            'is_enabled' => true,
+            'payload' => ['heading' => 'Long', 'body' => $body],
+        ]);
+
+    // 20,001 characters: refused, nothing stored, and the message says why.
+    $save('<p>'.str_repeat('a', 19994).'</p>')->assertSessionHasErrors();
+    expect($prose->fresh()->field('body'))->toBe($before);
+
+    // 15,000 characters: kept to the last letter — the old 8,000 cut is gone.
+    $long = '<p>'.str_repeat('b', 14990).'z</p>';
+    $save($long)->assertSessionHasNoErrors();
+    expect($prose->fresh()->field('body'))->toEndWith('z</p>');
+});
+
 it('drops a field the section type does not have', function () {
     $section = firstSection($this->page);
 

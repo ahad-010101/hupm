@@ -5,6 +5,7 @@ import FormField from '@/Components/FormField';
 import Alert from '@/Components/Alert';
 import StatusBadge from '@/Components/StatusBadge';
 import ConfirmDialog from '@/Components/ConfirmDialog';
+import RichTextEditor from '@/Components/RichTextEditor';
 
 /**
  * One public page.  [WP-36, D-27]
@@ -47,13 +48,19 @@ function Field({ spec, value, onChange, routeOptions, ...rest }) {
         );
     }
 
-    if (spec.input === 'textarea' || spec.input === 'lines' || spec.input === 'rich') {
+    // D-34: a formatting toolbar instead of a raw HTML box. aria-label rather
+    // than the <label for>, which cannot name an editable <div>.
+    if (spec.input === 'rich') {
+        return <RichTextEditor {...rest} value={value ?? ''} onChange={onChange} max={spec.max ?? 20000} ariaLabel={spec.label} />;
+    }
+
+    if (spec.input === 'textarea' || spec.input === 'lines') {
         return (
             <textarea
                 {...rest}
                 value={value ?? ''}
                 onChange={(e) => onChange(e.target.value)}
-                rows={spec.input === 'rich' ? 10 : 4}
+                rows={4}
                 maxLength={spec.max ?? 4000}
                 className={shared}
             />

@@ -122,9 +122,11 @@ class SectionCatalogue
                 'blurb' => 'A heading and some paragraphs. The only block that accepts formatting.',
                 'fields' => [
                     'heading' => ['label' => 'Heading', 'input' => 'text', 'max' => 120],
-                    'body' => ['label' => 'Body', 'input' => 'rich', 'max' => 8000,
-                        'help' => 'Paragraphs, bold, italics, lists, sub-headings and links. '
-                            .'Anything else is removed when you save.'],
+                    // D-34: 20,000, enough for a full legal page such as the
+                    // Privacy Policy, and refused rather than cut when over.
+                    'body' => ['label' => 'Body', 'input' => 'rich', 'max' => 20000,
+                        'help' => 'Use the buttons for bold, italics, sub-headings, lists and links. '
+                            .'Other formatting pasted in from elsewhere is removed when you save.'],
                 ],
             ],
 
@@ -324,6 +326,18 @@ class SectionCatalogue
                 && ! $this->isSafeUrl((string) $payload[$key])) {
                 $problems[] = "{$field['label']} must be a http:// or https:// address.";
             }
+
+            $max = $field['max'] ?? 255;
+            $length = mb_strlen((string) ($payload[$key] ?? ''));
+
+            if ($field['input'] === 'rich' && $length > $max) {
+                $problems[] = sprintf(
+                    '%s is too long — %s characters, the limit is %s. Nothing was saved.',
+                    $field['label'],
+                    number_format($length),
+                    number_format($max),
+                );
+            }
         }
 
         if (isset($spec['items'])) {
@@ -364,7 +378,11 @@ class SectionCatalogue
             // Sanitised here, once, on the way in — the same rule NoticeService
             // follows. What is stored is already safe, so a second renderer
             // added later cannot forget.
-            'rich' => $this->sanitiser->clean(mb_substr($text, 0, $max)),
+            //
+            // Never cut first (D-34): a cut can land inside a tag, and text
+            // past the limit would vanish without a word. problems() refuses
+            // an over-long body instead, so nothing is saved at all.
+            'rich' => $this->sanitiser->clean($text),
 
             // Normalised to \n so the renderer can split on one thing.
             'lines' => implode("\n", array_values(array_filter(array_map(

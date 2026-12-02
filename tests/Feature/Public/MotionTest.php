@@ -106,7 +106,7 @@ it('D-05 adds no script to any public page', function (string $route) {
         ->and($html)->not->toContain('IntersectionObserver');
 })->with([
     '/', '/about', '/services', '/properties', '/resources',
-    '/georgia-rental-info', '/emergency-maintenance', '/contact', '/privacypolicy', '/terms',
+    '/georgia-rental-info', '/emergency-maintenance', '/contact', '/privacypolicy', '/help', '/terms',
     // [WP-58] The rental application is a five-step form, which is exactly the
     // page somebody would reach for JavaScript to build. It has none.
     '/apply',

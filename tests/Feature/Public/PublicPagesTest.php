@@ -44,7 +44,7 @@ function publicRoutes(): array
 {
     return [
         '/', '/about', '/services', '/properties', '/resources', '/georgia-rental-info',
-        '/emergency-maintenance', '/contact', '/privacypolicy', '/terms',
+        '/emergency-maintenance', '/contact', '/privacypolicy', '/help', '/terms',
     ];
 }
 
@@ -182,7 +182,30 @@ it('points at the state’s own material rather than our reading of it', functio
 it('admits the legal pages are unwritten instead of inventing them', function (string $route) {
     // A made-up privacy policy is a promise nobody has checked we keep.
     $this->get($route)->assertOk()->assertSee('not published yet');
-})->with(['/privacypolicy', '/terms']);
+})->with(['/terms']);
+
+it('D-34 publishes the client privacy policy, with no script on the page', function () {
+    $html = $this->get('/privacypolicy')
+        ->assertOk()
+        ->assertSee('Effective Date:', escape: false)
+        ->assertSee('STOP</strong> to cancel', escape: false)
+        ->assertSee('href="mailto:customerservice@headsuppm.com"', escape: false)
+        ->assertSee('401-373-3663')
+        ->assertDontSee('not published yet')
+        ->getContent();
+
+    expect($html)->not->toContain('<script');
+});
+
+it('serves the same policy at /help, from the same content', function () {
+    $this->get('/help')
+        ->assertOk()
+        ->assertSee('Effective Date:', escape: false)
+        ->assertSee('HELP</strong>', escape: false)
+        ->assertSee('401-373-3663');
+
+    expect(route('public.help', absolute: false))->toBe('/help');
+});
 
 it('serves the privacy policy at /privacypolicy and redirects the old address there', function () {
     $this->get('/privacy')->assertStatus(301)->assertRedirect('/privacypolicy');

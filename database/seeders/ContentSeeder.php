@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Domain\Content\PageContent;
 use App\Models\ContentPage;
 use App\Models\PageSection;
+use App\Support\HtmlSanitiser;
 use Illuminate\Database\Seeder;
 
 /**
@@ -479,7 +480,10 @@ class ContentSeeder extends Seeder
                 'sections' => [
                     ['prose', [
                         'heading' => 'Privacy Policy',
-                        'body' => $this->legalHolding(),
+                        // The client's own text, supplied 2 Dec 2026 (D-34).
+                        'body' => app(HtmlSanitiser::class)->clean(
+                            (string) file_get_contents(database_path('content/privacy-policy.html')),
+                        ),
                     ]],
                 ],
             ],
@@ -498,7 +502,7 @@ class ContentSeeder extends Seeder
     }
 
     /**
-     * The holding text for Privacy and Terms.
+     * The holding text for Terms (and, until D-34, Privacy).
      *
      * Not invented policy. A made-up privacy policy is a promise nobody has
      * checked we keep — and now that the page is editable, the client can
