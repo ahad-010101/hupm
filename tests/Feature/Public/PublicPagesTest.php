@@ -44,7 +44,7 @@ function publicRoutes(): array
 {
     return [
         '/', '/about', '/services', '/properties', '/resources', '/georgia-rental-info',
-        '/emergency-maintenance', '/contact', '/privacy', '/terms',
+        '/emergency-maintenance', '/contact', '/privacypolicy', '/terms',
     ];
 }
 
@@ -182,7 +182,13 @@ it('points at the state’s own material rather than our reading of it', functio
 it('admits the legal pages are unwritten instead of inventing them', function (string $route) {
     // A made-up privacy policy is a promise nobody has checked we keep.
     $this->get($route)->assertOk()->assertSee('not published yet');
-})->with(['/privacy', '/terms']);
+})->with(['/privacypolicy', '/terms']);
+
+it('serves the privacy policy at /privacypolicy and redirects the old address there', function () {
+    $this->get('/privacy')->assertStatus(301)->assertRedirect('/privacypolicy');
+
+    expect(route('public.privacy', absolute: false))->toBe('/privacypolicy');
+});
 
 /*
  |--------------------------------------------------------------------------

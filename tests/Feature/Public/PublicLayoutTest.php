@@ -32,7 +32,7 @@ it('serves every public route without Inertia', function (string $route) {
     $response->assertDontSee('data-page', escape: false);
 })->with([
     '/', '/about', '/properties', '/resources', '/georgia-rental-info',
-    '/emergency-maintenance', '/contact', '/privacy', '/terms',
+    '/emergency-maintenance', '/contact', '/privacypolicy', '/terms',
 ]);
 
 it('shows the full navigation and a tenant login button', function () {

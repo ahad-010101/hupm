@@ -99,7 +99,11 @@ Route::controller(ApplicationController::class)
         Route::get('/submitted', 'submitted')->name('submitted');
     });
 
-Route::get('/privacy', PageController::class)->defaults('slug', 'privacy')->name('public.privacy');
+// /privacypolicy is the address the client publishes (2 Dec 2026). /privacy
+// was the original and stays as a permanent redirect, so links already sent
+// out or printed keep working.
+Route::get('/privacypolicy', PageController::class)->defaults('slug', 'privacy')->name('public.privacy');
+Route::permanentRedirect('/privacy', '/privacypolicy');
 
 Route::get('/terms', PageController::class)->defaults('slug', 'terms')->name('public.terms');
 

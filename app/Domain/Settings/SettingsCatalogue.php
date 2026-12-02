@@ -366,7 +366,7 @@ class SettingsCatalogue
                     .'is not taking online applications yet and shows no form.',
                 'input' => 'bool',
                 'warning' => 'The form asks for a Social Security number and photo ID. Do not switch '
-                    .'this on until the privacy notice at /privacy has been published and says what '
+                    .'this on until the privacy notice at /privacypolicy has been published and says what '
                     .'an application collects and why.',
             ],
             'applications.retention_days' => [
