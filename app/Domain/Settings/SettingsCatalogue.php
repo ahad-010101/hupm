@@ -269,6 +269,19 @@ class SettingsCatalogue
                     .'it later stops future posting but leaves charges already made standing — '
                     .'use hupm:ledger-open-from to move the boundary and clear behind it together.',
             ],
+            'charges.holdover_from_period' => [
+                'group' => 'Charges',
+                'label' => 'Month-to-month start (YYYY-MM)',
+                'help' => 'An active lease keeps being charged rent every month after its '
+                    .'expiration date, until you end the lease. This is the first month that '
+                    .'applies to: months before it are skipped, not billed. Leave blank to '
+                    .'charge every month since each lease expired.',
+                'input' => 'text',
+                'pattern' => '/^(\d{4}-(0[1-9]|1[0-2]))?$/',
+                'warning' => 'Moving this EARLIER bills every month you have opened up, on the '
+                    .'next nightly run, to every tenant whose lease has expired. To stop charging '
+                    .'one tenant, end their lease instead.',
+            ],
             'payments.echeck_fee_percent' => [
                 'group' => 'Payment methods',
                 'label' => 'Bank transfer fee (% of the payment)',

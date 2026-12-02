@@ -55,6 +55,8 @@ class SettingsSeeder extends Seeder
             // ── Charges ─────────────────────────────────────────────────────
             ['charges.post_from_period', '', 'string', false,
                 'WP-51. First month this system is the record for; rent never posts before it. Blank charges from each lease start date, which on these tenancies reaches back to 2007.'],
+            ['charges.holdover_from_period', '', 'string', false,
+                'D-33. First month an active lease past its expiration date is charged month to month; earlier months are skipped, not back-posted. Blank charges every month since expiry.'],
             ['charges.proration_method', 'daily', 'string', true,
                 'Q-10. Proration convention for partial months.'],
 

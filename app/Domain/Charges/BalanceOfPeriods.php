@@ -67,15 +67,27 @@ class BalanceOfPeriods
         // start date is a fact about a tenancy and not ours to edit. Proration
         // still keys on the real start, so a lease beginning mid-month inside
         // the opening period is charged from the day they moved in.
-        $floor = $this->openingPeriodStart($tz);
+        $floor = $this->periodSetting('charges.post_from_period', $tz);
+
+        // [D-33] An active lease past its expiration date is month to month:
+        // the tenant is still there, so rent keeps posting until an admin ends
+        // the lease. Only the status stops charging; the date never does.
+        // Ended leases never reach here (ChargePostingService checks status),
+        // but the date still bounds them in case a caller asks anyway.
+        $monthToMonth = $lease->status === Lease::STATUS_ACTIVE;
+
+        // Month-to-month periods before this month are skipped, not
+        // back-posted: the client chose to write off what was missed before
+        // the rule existed rather than bill several months at once.
+        $holdoverFloor = $this->periodSetting('charges.holdover_from_period', $tz);
 
         if ($floor !== null && $floor->greaterThan($cursor)) {
             $cursor = $floor;
         }
 
-        // A lease running past `asOf` simply stops there; one that ended stops
-        // at its end date. Charges never post beyond either.
-        $horizon = $asOf->lessThan($end) ? $asOf : $end;
+        // A lease running past `asOf` simply stops there. One that is no
+        // longer active stops at its end date; an active one runs on (D-33).
+        $horizon = $monthToMonth || $asOf->lessThan($end) ? $asOf : $end;
 
         while ($cursor->lessThanOrEqualTo($horizon)) {
             $period = $cursor->format('Y-m');
@@ -106,7 +118,12 @@ class BalanceOfPeriods
                 break;
             }
 
-            if ($postedOn->greaterThanOrEqualTo($start) && $postedOn->lessThanOrEqualTo($end)) {
+            $pastExpiry = $postedOn->greaterThan($end);
+            $holdoverSkipped = $pastExpiry && $holdoverFloor !== null && $cursor->lessThan($holdoverFloor);
+
+            if ($postedOn->greaterThanOrEqualTo($start)
+                && (! $pastExpiry || $monthToMonth)
+                && ! $holdoverSkipped) {
                 $periods[] = (object) [
                     'period' => $period,
                     'postedOn' => $postedOn,
@@ -123,16 +140,18 @@ class BalanceOfPeriods
     }
 
     /**
-     * The first month this system is the record for, or null for all of time.
+     * A YYYY-MM month setting as the first day of that month, or null if blank.
      *
-     * Refuses a malformed value rather than ignoring it. Treating a typo as
-     * "no floor" would quietly back-post every month since 2007 on the next
-     * nightly run, which is exactly the outcome the setting exists to prevent
-     * — and the job catches this per lease and reports it (AC-CHG-04).
+     * Used for `charges.post_from_period` (the first month this system is the
+     * record for) and `charges.holdover_from_period` (D-33). Refuses a
+     * malformed value rather than ignoring it. Treating a typo as "no floor"
+     * would quietly back-post every month since 2007 on the next nightly run,
+     * which is exactly the outcome the setting exists to prevent — and the
+     * job catches this per lease and reports it (AC-CHG-04).
      */
-    private function openingPeriodStart(string $tz): ?CarbonImmutable
+    private function periodSetting(string $key, string $tz): ?CarbonImmutable
     {
-        $value = trim($this->settings->string('charges.post_from_period', ''));
+        $value = trim($this->settings->string($key, ''));
 
         if ($value === '') {
             return null;
@@ -140,7 +159,7 @@ class BalanceOfPeriods
 
         if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $value) !== 1) {
             throw new RuntimeException(
-                "charges.post_from_period is '{$value}', which is not a YYYY-MM month. "
+                "{$key} is '{$value}', which is not a YYYY-MM month. "
                 .'Refusing to post rather than guessing at the boundary.'
             );
         }

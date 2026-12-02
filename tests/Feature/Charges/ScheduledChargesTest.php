@@ -2,6 +2,7 @@
 
 use App\Domain\Charges\ChargePostingService;
 use App\Domain\Ledger\BalanceCalculator;
+use App\Domain\Leases\LeaseService;
 use App\Domain\Notifications\NotificationService;
 use App\Jobs\PostScheduledCharges;
 use App\Models\Lease;
@@ -241,14 +242,45 @@ it('AC-REG-07 posts nothing for an ended lease', function () {
         ->and(LedgerEntry::count())->toBe(0);
 });
 
-it('stops posting at the lease end date', function () {
+it('AC-CHG-16 keeps charging an active lease month to month after it expires', function () {
+    // D-33: the tenant is still there. Only ending the lease stops rent.
     $lease = makeLease(['end_date' => '2026-03-31']);
 
     postAt($lease, '2026-06-01');
 
     expect(LedgerEntry::where('payer', 'tenant')->pluck('period')->sort()->values()->all())
-        ->toBe(['2026-01', '2026-02', '2026-03']);
+        ->toBe(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'])
+        ->and(LedgerEntry::where('payer', 'housing_authority')->where('period', '2026-06')->first()->amount->toDecimalString())
+        ->toBe('700.00');
 });
+
+it('AC-CHG-17 skips month-to-month periods before the start month rather than back-posting them', function () {
+    app(Settings::class)->set('charges.holdover_from_period', '2026-05');
+    $lease = makeLease(['end_date' => '2026-03-31']);
+
+    postAt($lease, '2026-06-01');
+    postAt($lease, '2026-06-02'); // a re-run must not fill April in
+
+    expect(LedgerEntry::where('payer', 'tenant')->pluck('period')->sort()->values()->all())
+        ->toBe(['2026-01', '2026-02', '2026-03', '2026-05', '2026-06']);
+});
+
+it('stops month-to-month charging once the lease is ended', function () {
+    $lease = makeLease(['end_date' => '2026-03-31']);
+    postAt($lease, '2026-05-01');
+
+    app(LeaseService::class)->terminate($lease, CarbonImmutable::parse('2026-05-20'), 'Moved out');
+
+    expect(postAt($lease->fresh(), '2026-07-01'))->toBe(0)
+        ->and(LedgerEntry::where('payer', 'tenant')->where('period', '>=', '2026-06')->exists())->toBeFalse();
+});
+
+it('refuses a malformed month-to-month start month instead of guessing', function () {
+    app(Settings::class)->set('charges.holdover_from_period', 'December');
+    $lease = makeLease(['end_date' => '2026-03-31']);
+
+    postAt($lease, '2026-06-01');
+})->throws(RuntimeException::class, 'charges.holdover_from_period');
 
 it('queues the rent-due email once per period', function () {
     $lease = makeLease();
