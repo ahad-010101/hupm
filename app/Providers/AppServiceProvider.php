@@ -42,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
 
     public const CONTACT_MESSAGES_PER_HOUR = 3;
 
+    /** [D-35] Text message sign-ups, per address per hour. A household signing up two phones fits. */
+    public const SMS_OPT_INS_PER_HOUR = 5;
+
     /**
      * [WP-58] Rental application step posts, per address per hour.
      *
@@ -128,6 +131,14 @@ class AppServiceProvider extends ServiceProvider
                 ->withInput($request->except('message'))
                 ->withErrors(['message' => 'That is several messages in a short time. '
                     .'Please telephone the office if this is urgent.'])));
+
+        // [D-35] Same shape as the contact form: a sentence, never a bare 429.
+        RateLimiter::for('sms-opt-in', fn ($request) => Limit::perHour(self::SMS_OPT_INS_PER_HOUR)
+            ->by('ip:'.$request->ip())
+            ->response(fn () => redirect()->route('public.sms')
+                ->withInput()
+                ->withErrors(['consent' => 'That is several sign-ups in a short time. '
+                    .'Please telephone the office and we will add your number.'])));
 
         /*
          | Rental applications (WP-58). Keyed on the IP, like the contact form,

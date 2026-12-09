@@ -252,7 +252,10 @@ it('D-34 refuses a Text body over the limit rather than cutting it, and saves a 
 
     // 20,001 characters: refused, nothing stored, and the message says why.
     $save('<p>'.str_repeat('a', 19994).'</p>')->assertSessionHasErrors();
-    expect($prose->fresh()->field('body'))->toBe($before);
+    expect($prose->fresh()->field('body'))->toBe($before)
+        // Counts printed with thousands separators, integer-only (I-10).
+        ->and(collect(session('errors')->all())->implode(' '))
+        ->toContain('20,001 characters, the limit is 20,000');
 
     // 15,000 characters: kept to the last letter — the old 8,000 cut is gone.
     $long = '<p>'.str_repeat('b', 14990).'z</p>';

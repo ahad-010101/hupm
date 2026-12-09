@@ -4,6 +4,7 @@ use App\Http\Controllers\Public\ApplicationController;
 use App\Http\Controllers\Public\ContactController;
 use App\Http\Controllers\Public\HealthController;
 use App\Http\Controllers\Public\PageController;
+use App\Http\Controllers\Public\SmsOptInController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,6 +52,15 @@ Route::post('/contact', [ContactController::class, 'store'])
     // telephone rather than leaving somebody with no way to reach the office.
     ->middleware('throttle:contact')
     ->name('public.contact.send');
+
+/*
+ | Text message sign-up (D-35). The web-form opt-in carriers ask to see when
+ | they review the client's SMS registration. Records consent; sends nothing.
+ */
+Route::get('/sms', [SmsOptInController::class, 'show'])->name('public.sms');
+Route::post('/sms', [SmsOptInController::class, 'store'])
+    ->middleware('throttle:sms-opt-in')
+    ->name('public.sms.store');
 
 /*
  | Online rental application (WP-58, reverses NG-7).

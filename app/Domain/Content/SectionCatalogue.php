@@ -334,8 +334,8 @@ class SectionCatalogue
                 $problems[] = sprintf(
                     '%s is too long — %s characters, the limit is %s. Nothing was saved.',
                     $field['label'],
-                    number_format($length),
-                    number_format($max),
+                    self::thousands($length),
+                    self::thousands($max),
                 );
             }
         }
@@ -406,5 +406,15 @@ class SectionCatalogue
 
         return in_array($scheme, ['http', 'https'], true)
             && filter_var($url, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /**
+     * 20000 → "20,000". Integer-only on purpose: number_format() takes a
+     * float, and nothing under app/Domain may (I-10, NoFloatOnMoneyPathsTest),
+     * even for a character count.
+     */
+    private static function thousands(int $n): string
+    {
+        return ($n < 0 ? '-' : '').strrev(implode(',', str_split(strrev((string) abs($n)), 3)));
     }
 }

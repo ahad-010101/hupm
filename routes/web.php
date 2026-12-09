@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\PropertyController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\SmsConsentController;
 use App\Http\Controllers\Admin\SignatureController as AdminSignatureController;
 use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UnitController;
@@ -240,6 +241,10 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
         // no PUT, PATCH or DELETE anywhere for audit rows: the model refuses
         // both (AC-AUD-02), and a route that does not exist cannot be reached
         // by a bug in a policy either.
+        // [D-35] Text message sign-ups from /sms. GET only: consent records
+        // are evidence, and the model refuses edits and deletes anyway.
+        Route::get('sms-consents', [SmsConsentController::class, 'index'])->name('sms-consents.index');
+
         Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
 
         // Settings (API-ADM-40). Changing a value and confirming a gated

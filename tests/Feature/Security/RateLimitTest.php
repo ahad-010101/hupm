@@ -305,8 +305,13 @@ it('WP-34 registers no rate limiter the specification does not name', function (
     // account: sixty step posts an hour (a slow phone retrying a step is
     // ordinary), five finished applications a day (a family applying for two
     // homes fits). Written down in the WP-58 entry of the plan.
+    //
+    // `sms-opt-in` added with D-35 (9 Dec 2026), the text message sign-up on
+    // /sms: five an hour per IP, so a household signing up two phones fits and
+    // a script cannot fill the consent table. Written down in D-35.
     expect($registered)->toBe([
         'application-submissions', 'applications',
         'authenticated', 'contact', 'password-reset', 'payments', 'portal-uploads',
+        'sms-opt-in',
     ]);
 });

@@ -8,6 +8,7 @@ import {
     BuildingLibraryIcon,
     BuildingOffice2Icon,
     ChartBarIcon,
+    ChatBubbleLeftRightIcon,
     ClipboardDocumentCheckIcon,
     Cog6ToothIcon,
     GlobeAltIcon,
@@ -128,6 +129,9 @@ const NAV_GROUPS = [
             // Vendors · Users · Settings; D-27 adds one before Settings, since
             // editing the website is configuration rather than operations.
             { href: '/admin/website', label: 'Public site', icon: GlobeAltIcon },
+            // [D-35] Sign-ups from the public /sms page. Beside Public site
+            // because that is where they come from.
+            { href: '/admin/sms-consents', label: 'Text sign-ups', icon: ChatBubbleLeftRightIcon },
             { href: '/admin/settings', label: 'Settings', icon: Cog6ToothIcon },
         ],
     },

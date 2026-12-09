@@ -126,6 +126,9 @@
                     </li>
                     <li><a href="{{ route('public.privacy') }}" class="underline">Privacy</a></li>
                     <li><a href="{{ route('public.terms') }}" class="underline">Terms</a></li>
+                    {{-- [D-35] Linked from every page, beside the policies it
+                         points to, so a carrier reviewer finds it unprompted. --}}
+                    <li><a href="{{ route('public.sms') }}" class="underline">Text message sign-up</a></li>
                 </ul>
             </div>
         </div>
