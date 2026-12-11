@@ -92,6 +92,11 @@
                         </a>
                     </p>
                 @endif
+                @if ($company['email'])
+                    <p class="mt-1 break-all text-gray-700">
+                        <a href="mailto:{{ $company['email'] }}" class="underline">{{ $company['email'] }}</a>
+                    </p>
+                @endif
             </div>
 
             {{-- Emergency number is given its own block and never buried in a

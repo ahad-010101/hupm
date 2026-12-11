@@ -12,16 +12,22 @@
 @extends('public.layout')
 
 @section('title', 'Text Message Sign-up — '.$company['name'])
-@section('meta_description', 'Sign up for text messages from '.$company['name'].' about your account, rent reminders and maintenance appointments.')
+@section('meta_description', 'Sign up for customer care text messages from '.$company['name'].'.')
 
 @section('content')
     <h1 class="text-3xl font-semibold">Text message updates</h1>
 
     <p class="mt-4 max-w-prose text-lg text-gray-700">
-        {{ $company['name'] }} can send you text messages about your account, rent reminders,
-        maintenance and repair appointments, and replies from our customer service team.
-        We do not send marketing messages.
+        {{ $company['name'] }} can send you customer care text messages: replies to your questions,
+        updates on your maintenance and repair requests, and help with your account.
     </p>
+
+    @if (session('notice'))
+        <div role="status" class="mt-6 rounded-lg border border-gray-300 bg-gray-50 p-4">
+            <p class="font-semibold">Not signed up</p>
+            <p class="mt-1 text-gray-800">{{ session('notice') }}</p>
+        </div>
+    @endif
 
     @if (session('status'))
         <div role="status" class="mt-6 rounded-lg border-2 border-brand-600 bg-brand-50 p-4">
@@ -132,20 +138,17 @@
 
                     <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
                         <div class="flex items-start gap-3">
-                            {{-- Never ticked by default. Kept ticked after an
-                                 error only because the person ticked it. --}}
+                            {{-- Never ticked by default, and not required (carrier
+                                 rule). Kept ticked after an error only because the
+                                 person ticked it. --}}
                             <input type="checkbox" id="consent" name="consent" value="1"
                                    @checked(old('consent'))
                                    @if ($errors->has('consent')) aria-invalid="true" @endif
                                    class="mt-1 h-5 w-5 shrink-0 rounded border-gray-300 text-brand-600 focus:ring-brand-600">
-                            <label for="consent" class="text-base text-gray-800">{{ $consentText }}</label>
+                            {{-- Escaped in SmsConsentService::consentHtml(); its only
+                                 markup is the two policy links. --}}
+                            <label for="consent" class="text-base text-gray-800">{!! $consentHtml !!}</label>
                         </div>
-                        <p class="mt-3 text-sm text-gray-700">
-                            Read our
-                            <a href="{{ route('public.privacy') }}" class="font-semibold underline">Privacy Policy</a>
-                            and
-                            <a href="{{ route('public.terms') }}" class="font-semibold underline">Terms</a>.
-                        </p>
                     </div>
                 </div>
 

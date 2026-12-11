@@ -489,30 +489,18 @@ class ContentSeeder extends Seeder
             ],
 
             'terms' => [
-                'title' => 'Terms of Use',
+                'title' => 'Terms of Service',
                 'nav' => false,
                 'sections' => [
                     ['prose', [
-                        'heading' => 'Terms of Use',
-                        'body' => $this->legalHolding(),
+                        'heading' => 'Terms of Service',
+                        // The SMS terms the client approved, 11 Dec 2026 (D-35).
+                        'body' => app(HtmlSanitiser::class)->clean(
+                            (string) file_get_contents(database_path('content/terms-of-service.html')),
+                        ),
                     ]],
                 ],
             ],
         ];
-    }
-
-    /**
-     * The holding text for Terms (and, until D-34, Privacy).
-     *
-     * Not invented policy. A made-up privacy policy is a promise nobody has
-     * checked we keep — and now that the page is editable, the client can
-     * publish the real one without a deploy, which is the point.
-     */
-    private function legalHolding(): string
-    {
-        return '<p>This document is being prepared and is not published yet.</p>'
-            .'<p>In the meantime, if you have a question about how we hold your information or about '
-            .'the terms you are dealing with us under, write to the office and we will answer it '
-            .'directly.</p>';
     }
 }

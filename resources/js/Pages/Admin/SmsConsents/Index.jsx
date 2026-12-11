@@ -13,6 +13,9 @@ import EmptyState from '@/Components/EmptyState';
  *
  * Read-only: there is no route that would accept a change.
  */
+/** Where a consent was given. Unknown values fall through as-is. */
+const SOURCES = { web_form: 'Sign-up page', contact_form: 'Contact form' };
+
 export default function Index({ consents, filters = {}, timezone = 'America/New_York' }) {
     const [search, setSearch] = useState(filters.search ?? '');
 
@@ -52,7 +55,7 @@ export default function Index({ consents, filters = {}, timezone = 'America/New_
             render: (row) => (
                 <details>
                     <summary className="cursor-pointer text-brand-700 underline">
-                        Web form, wording of {row.consent_version}
+                        {SOURCES[row.source] ?? row.source}, wording of {row.consent_version}
                     </summary>
                     <p className="mt-2 max-w-prose text-sm text-gray-700">{row.consent_text}</p>
                     {row.ip_address && (
@@ -71,8 +74,8 @@ export default function Index({ consents, filters = {}, timezone = 'America/New_
                 People who agreed to receive text messages on the website&rsquo;s{' '}
                 <a href="/sms" target="_blank" rel="noopener" className="font-semibold underline">
                     text message sign-up page
-                </a>
-                . Add new numbers to your messaging service. Anybody who replies STOP is opted out
+                </a>{' '}
+                or ticked the text message box on the contact form. Add new numbers to your messaging service. Anybody who replies STOP is opted out
                 there; this list is the record of what they agreed to, and is never edited.
             </p>
 

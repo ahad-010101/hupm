@@ -18,23 +18,54 @@ use App\Support\Settings;
  */
 class SmsConsentService
 {
-    /** The date the wording below was last changed. */
-    public const VERSION = '2026-12-09';
+    /**
+     * The date the wording below was last changed.
+     *
+     * 2026-12-11: rewritten word for word to the carrier template after the
+     * second 804 rejection. The message type, "customer care", must match the
+     * use case selected for the RingCentral campaign.
+     */
+    public const VERSION = '2026-12-11';
 
+    /** The /sms sign-up page. */
     public const SOURCE_WEB_FORM = 'web_form';
+
+    /** The optional box on the contact form. */
+    public const SOURCE_CONTACT_FORM = 'contact_form';
 
     public function __construct(private readonly Settings $settings) {}
 
-    /** The sentence beside the checkbox, word for word what is stored. */
+    /**
+     * The sentence beside the checkbox, word for word what is stored.
+     *
+     * Follows the carrier's required template exactly, punctuation included —
+     * reviewers compare it against the template, so paraphrase is a rejection.
+     */
     public function consentText(): string
     {
         $company = $this->settings->string('company.name', config('app.name'));
 
-        return "I agree to receive text messages from {$company} at the mobile number above about "
-            .'my account, rent reminders, maintenance appointments and customer service. '
-            .'Message frequency varies. Message and data rates may apply. '
-            .'Reply STOP to any message to opt out, or HELP for help. '
-            .'Agreeing is not a condition of renting or of any purchase.';
+        return "By checking this box, I consent to receive customer care SMS from {$company}. "
+            .'Reply STOP to opt-out; Reply HELP for support; Message & data rates may apply; '
+            .'Messaging frequency may vary. '
+            .'Visit '.route('public.privacy').' to see our privacy policy and '
+            .route('public.terms').' for our Terms of Service.';
+    }
+
+    /**
+     * The same sentence for a page, with the two addresses as links. Escaped
+     * first, so the only markup in it is the two anchors added here.
+     */
+    public function consentHtml(): string
+    {
+        $html = e($this->consentText());
+
+        foreach ([route('public.privacy'), route('public.terms')] as $url) {
+            $safe = e($url);
+            $html = str_replace($safe, '<a href="'.$safe.'" class="font-semibold underline">'.$safe.'</a>', $html);
+        }
+
+        return $html;
     }
 
     /**
@@ -66,14 +97,19 @@ class SmsConsentService
         return sprintf('(%s) %s-%s', substr($digits, 0, 3), substr($digits, 3, 3), substr($digits, 6));
     }
 
-    public function record(string $name, string $phone, ?string $ip, ?string $userAgent): SmsConsent
-    {
+    public function record(
+        string $name,
+        string $phone,
+        ?string $ip,
+        ?string $userAgent,
+        string $source = self::SOURCE_WEB_FORM,
+    ): SmsConsent {
         return SmsConsent::forceCreate([
             'name' => $name,
             'phone' => $phone,
             'consent_text' => $this->consentText(),
             'consent_version' => self::VERSION,
-            'source' => self::SOURCE_WEB_FORM,
+            'source' => $source,
             'ip_address' => $ip,
             'user_agent' => $userAgent === null ? null : mb_substr($userAgent, 0, 255),
             'consented_at' => now(),

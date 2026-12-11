@@ -10,9 +10,10 @@ use Illuminate\Validation\Validator;
 /**
  * The text message sign-up on /sms.  [D-35]
  *
- * Consent must be a deliberate act: the box is never pre-ticked, and
- * `accepted` refuses anything but a tick. Carriers reject an opt-in that a
- * person could have given without noticing.
+ * Consent must be a deliberate act, so the box is never pre-ticked. It is
+ * also **not a required field**: the carrier template (second 804 rejection,
+ * 11 Dec 2026) forbids that, so the form posts without it and the controller
+ * records nothing unless it was ticked.
  */
 class SmsOptInRequest extends BaseFormRequest
 {
@@ -32,7 +33,8 @@ class SmsOptInRequest extends BaseFormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:40'],
-            'consent' => ['accepted'],
+            // Optional by carrier rule. A tick posts "1"; anything else is ignored.
+            'consent' => ['nullable', 'in:1'],
             ...$this->trapRules(),
         ];
     }
@@ -49,7 +51,7 @@ class SmsOptInRequest extends BaseFormRequest
             }
         });
 
-        $this->checkTiming($validator, 'consent');
+        $this->checkTiming($validator, 'phone');
     }
 
     /** The validated number in E.164. Only call after validation has passed. */
@@ -65,8 +67,6 @@ class SmsOptInRequest extends BaseFormRequest
             'website.prohibited' => $this->trapMessage(),
             'name.required' => 'Enter your name, so the office knows who signed up.',
             'phone.required' => 'Enter the mobile number you would like texts sent to.',
-            'consent.accepted' => 'Tick the box to agree to receive text messages. '
-                .'If you would rather not, you do not need to sign up.',
         ];
     }
 }

@@ -55,6 +55,19 @@
                     </div>
                 @endif
 
+                @if ($company['email'])
+                    <div>
+                        <dt class="font-semibold">Email</dt>
+                        <dd class="mt-1">
+                            <a href="mailto:{{ $company['email'] }}"
+                               class="inline-flex min-h-touch items-center text-lg font-semibold underline break-all
+                                      focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                                {{ $company['email'] }}
+                            </a>
+                        </dd>
+                    </div>
+                @endif
+
                 @if ($company['office_hours'])
                     <div>
                         <dt class="font-semibold">Office hours</dt>
@@ -174,7 +187,7 @@
 
                         <div>
                             <label for="phone" class="mb-1 block text-base font-medium">Telephone</label>
-                            <p id="phone-hint" class="mb-1 text-sm text-gray-600">Optional.</p>
+                            <p id="phone-hint" class="mb-1 text-sm text-gray-600">Optional, unless you would like texts.</p>
                             <input type="tel" id="phone" name="phone" maxlength="40"
                                    autocomplete="tel" value="{{ old('phone') }}" aria-describedby="phone-hint"
                                    class="block min-h-touch w-full rounded-md border-gray-300 text-base shadow-sm focus:border-brand-600 focus:ring-brand-600">
@@ -190,6 +203,20 @@
                                    @if ($errors->has('subject')) aria-invalid="true" @endif
                                    class="block min-h-touch w-full rounded-md border-gray-300 text-base shadow-sm focus:border-brand-600 focus:ring-brand-600">
                         </div>
+                    </div>
+
+                    {{-- [D-35] Text message consent. Optional and never
+                         pre-ticked (carrier rule); ticking it makes the
+                         telephone above required. The sentence is the carrier
+                         template, escaped in SmsConsentService::consentHtml(). --}}
+                    <div class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                        <div class="flex items-start gap-3">
+                            <input type="checkbox" id="sms_consent" name="sms_consent" value="1"
+                                   @checked(old('sms_consent'))
+                                   class="mt-1 h-5 w-5 shrink-0 rounded border-gray-300 text-brand-600 focus:ring-brand-600">
+                            <label for="sms_consent" class="text-base text-gray-800">{!! $consentHtml !!}</label>
+                        </div>
+                        <p class="mt-2 text-sm text-gray-600">Optional. Leave it unticked if you would rather not get texts.</p>
                     </div>
 
                     <div class="mt-4">

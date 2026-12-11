@@ -179,10 +179,17 @@ it('points at the state’s own material rather than our reading of it', functio
         ->assertSee('Nothing on this page is legal advice');
 });
 
-it('admits the legal pages are unwritten instead of inventing them', function (string $route) {
-    // A made-up privacy policy is a promise nobody has checked we keep.
-    $this->get($route)->assertOk()->assertSee('not published yet');
-})->with(['/terms']);
+it('D-35 publishes the SMS Terms of Service the client approved', function () {
+    // Both legal pages now carry client-approved text; neither admits to
+    // being unwritten any more.
+    $this->get('/terms')->assertOk()
+        ->assertSee('Terms of Service')
+        ->assertSee('Messaging frequency may vary.')
+        ->assertSee('<strong>STOP</strong>', escape: false)
+        ->assertSee('<strong>HELP</strong>', escape: false)
+        ->assertSee('SMS consent is not shared with third parties or affiliates.')
+        ->assertDontSee('not published yet');
+});
 
 it('D-34 publishes the client privacy policy, with no script on the page', function () {
     $html = $this->get('/privacypolicy')

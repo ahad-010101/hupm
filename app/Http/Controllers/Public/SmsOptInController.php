@@ -29,12 +29,21 @@ class SmsOptInController extends Controller
     {
         return view('public.sms', [
             'startedAt' => time(),
-            'consentText' => $this->consents->consentText(),
+            'consentHtml' => $this->consents->consentHtml(),
         ]);
     }
 
     public function store(SmsOptInRequest $request): RedirectResponse
     {
+        // The box is optional (carrier rule). Unticked means no consent, so
+        // nothing is stored and the page says so plainly.
+        if (! $request->boolean('consent')) {
+            return redirect()->route('public.sms')
+                ->withInput($request->only('name', 'phone'))
+                ->with('notice', 'You have not been signed up, because the box was not ticked. '
+                    .'Tick it and send the form again if you would like texts from the office.');
+        }
+
         $this->consents->record(
             name: $request->validated('name'),
             phone: $request->phone(),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Public;
 
 use App\Domain\Content\PageContent;
+use App\Domain\Notifications\SmsConsentService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\ContactRequest;
 use App\Mail\ContactMessage;
@@ -31,6 +32,7 @@ class ContactController extends Controller
         private readonly Settings $settings,
         private readonly BusinessCalendar $calendar,
         private readonly PageContent $content,
+        private readonly SmsConsentService $consents,
     ) {}
 
     /** API-PUB-05. */
@@ -46,6 +48,8 @@ class ContactController extends Controller
             // no-office-email fallback were all reviewed as a piece, and none
             // of them is content.
             'sections' => $this->content->forSlug('contact')['sections'],
+            // [D-35] The carrier-template sentence beside the optional box.
+            'consentHtml' => $this->consents->consentHtml(),
         ]);
     }
 
@@ -74,6 +78,19 @@ class ContactController extends Controller
             body: $data['message'],
             submittedAt: $this->calendar->now()->format('j F Y, g:ia'),
         ));
+
+        // [D-35] Recorded only after the message has gone, so a send that
+        // fails does not leave a consent behind for a form the person must
+        // submit again.
+        if ($request->wantsTexts()) {
+            $this->consents->record(
+                name: $data['name'],
+                phone: (string) SmsConsentService::normalisePhone((string) $data['phone']),
+                ip: $request->ip(),
+                userAgent: $request->userAgent(),
+                source: SmsConsentService::SOURCE_CONTACT_FORM,
+            );
+        }
 
         // Nothing of what they wrote reaches the log — not the message and not
         // the subject, which is free text somebody may well have put their own

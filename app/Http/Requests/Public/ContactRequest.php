@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Public;
 
+use App\Domain\Notifications\SmsConsentService;
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Public\Concerns\TrapsBots;
 use Illuminate\Validation\Validator;
@@ -37,7 +38,11 @@ class ContactRequest extends BaseFormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:190'],
-            'phone' => ['nullable', 'string', 'max:40'],
+            // Required only when the sender ticks the text message box: a
+            // consent with no number to text is not a consent to anything.
+            'phone' => ['nullable', 'required_if:sms_consent,1', 'string', 'max:40'],
+            // [D-35] Optional and never pre-ticked (carrier rule).
+            'sms_consent' => ['nullable', 'in:1'],
             'subject' => ['required', 'string', 'max:150'],
             'message' => ['required', 'string', 'min:10', 'max:4000'],
             ...$this->trapRules(),
@@ -46,7 +51,23 @@ class ContactRequest extends BaseFormRequest
 
     public function withValidator(Validator $validator): void
     {
+        $validator->after(function (Validator $validator) {
+            if ($this->wantsTexts() && ! $validator->errors()->has('phone')
+                && SmsConsentService::normalisePhone((string) $this->input('phone')) === null) {
+                $validator->errors()->add(
+                    'phone',
+                    'To receive texts, enter a US mobile number with its area code, for example (404) 555-0123.',
+                );
+            }
+        });
+
         $this->checkTiming($validator, 'message');
+    }
+
+    /** Whether the sender ticked the text message box. */
+    public function wantsTexts(): bool
+    {
+        return $this->input('sms_consent') === '1';
     }
 
     /** @return array<string, string> */
@@ -57,6 +78,8 @@ class ContactRequest extends BaseFormRequest
             'website.prohibited' => $this->trapMessage(),
             'message.min' => 'Please say a little more, so we know how to help.',
             'email.email' => 'Enter an email address we can reply to.',
+            'phone.required_if' => 'Enter your mobile number, so we can send the texts you agreed to. '
+                .'Or untick the text message box.',
         ];
     }
 }
