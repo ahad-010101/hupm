@@ -86,7 +86,7 @@ return new class extends Migration
         $settings = app(Settings::class);
 
         foreach ([
-            'company.phone' => '+1 401-373-3663',
+            'company.phone' => '401-373-3663',
             'company.email' => 'customerservice@headsuppm.com',
         ] as $key => $value) {
             if (trim($settings->string($key)) === '') {

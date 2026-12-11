@@ -78,6 +78,6 @@ it('D-35 fills in the office telephone and email only while they are blank', fun
 
     runPublishTerms();
 
-    expect($settings->string('company.phone'))->toBe('+1 401-373-3663')
+    expect($settings->string('company.phone'))->toBe('401-373-3663')
         ->and($settings->string('company.email'))->toBe('already@example.test');
 });
