@@ -28,32 +28,34 @@ export default function Dashboard({ affiliate, stages = {}, earnings = null }) {
         <AffiliateLayout affiliate={affiliate} header={`Welcome, ${affiliate.name}`}>
             <Head title="Affiliate" />
 
-            <section className="mb-5 rounded-lg border border-gray-200 bg-white p-4">
-                <h2 className="text-lg font-semibold text-gray-900">Your referral link</h2>
-                <p className="mt-1 text-base text-gray-700">
-                    Share this link. Anyone who applies to rent through it is credited to you
-                    {affiliate.commission_percent !== null && (
-                        <>
-                            , and you earn <strong>{affiliate.commission_percent}%</strong> of their first month's rent
-                            when they sign a lease
-                        </>
-                    )}
-                    .
-                </p>
-                <p className="mt-3 break-all rounded-md bg-gray-50 p-3 font-mono text-sm text-gray-900">
-                    {affiliate.referral_link}
-                </p>
-                <button
-                    type="button"
-                    onClick={copy}
-                    className="mt-3 inline-flex min-h-touch items-center rounded-md bg-brand-600 px-4 text-base font-semibold text-white hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-                >
-                    Copy link
-                </button>
-                <span role="status" className="ml-3 text-sm text-settled-fg">
-                    {copied ? 'Copied.' : ''}
-                </span>
-            </section>
+            {affiliate.referral_link && (
+                <section className="mb-5 rounded-lg border border-gray-200 bg-white p-4">
+                    <h2 className="text-lg font-semibold text-gray-900">Your referral link</h2>
+                    <p className="mt-1 text-base text-gray-700">
+                        Share this link. Anyone who applies to rent through it is credited to you
+                        {affiliate.commission_percent !== null && (
+                            <>
+                                , and you earn <strong>{affiliate.commission_percent}%</strong> of their first month's rent
+                                when they sign a lease
+                            </>
+                        )}
+                        .
+                    </p>
+                    <p className="mt-3 break-all rounded-md bg-gray-50 p-3 font-mono text-sm text-gray-900">
+                        {affiliate.referral_link}
+                    </p>
+                    <button
+                        type="button"
+                        onClick={copy}
+                        className="mt-3 inline-flex min-h-touch items-center rounded-md bg-brand-600 px-4 text-base font-semibold text-white hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                    >
+                        Copy link
+                    </button>
+                    <span role="status" className="ml-3 text-sm text-settled-fg">
+                        {copied ? 'Copied.' : ''}
+                    </span>
+                </section>
+            )}
 
             {earnings && (
                 <section className="mb-5 rounded-lg border border-gray-200 bg-white p-4">

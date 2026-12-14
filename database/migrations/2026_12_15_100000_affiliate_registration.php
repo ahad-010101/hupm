@@ -45,6 +45,24 @@ return new class extends Migration
         DB::table('affiliates')->where('active', true)->update(['status' => 'approved']);
         DB::table('affiliates')->where('active', false)->update(['status' => 'suspended']);
 
+        // Affiliates added under WP-59 were already accepted by the office, so
+        // they get a referral code now, as an approval would have given them.
+        // Their rate stays empty until the office sets one; nothing is earned
+        // without it. Same alphabet as AffiliateService (no 0/O, 1/I), inlined
+        // so this migration never depends on code that may change.
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        DB::table('affiliates')->whereNull('referral_code')->orderBy('id')->pluck('id')
+            ->each(function (int $id) use ($alphabet) {
+                do {
+                    $code = '';
+                    for ($i = 0; $i < 8; $i++) {
+                        $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+                    }
+                } while (DB::table('affiliates')->where('referral_code', $code)->exists());
+
+                DB::table('affiliates')->where('id', $id)->update(['referral_code' => $code]);
+            });
+
         Schema::table('affiliates', function (Blueprint $table) {
             $table->dropIndex(['active']);
             $table->dropColumn('active');

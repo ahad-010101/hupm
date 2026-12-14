@@ -38,7 +38,7 @@ class DashboardController extends Controller
             'affiliate' => [
                 ...$affiliate->only(['name', 'company']),
                 'commission_percent' => $affiliate->commissionPercent(),
-                'referral_link' => url('/apply?ref='.$affiliate->referral_code),
+                'referral_link' => $affiliate->referral_code ? url('/apply?ref='.$affiliate->referral_code) : null,
             ],
             // [WP-62] Worked out from the rows, never stored (I-1).
             'earnings' => collect($this->earnings->summary($affiliate))
