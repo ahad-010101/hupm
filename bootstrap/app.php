@@ -2,6 +2,7 @@
 
 use App\Exceptions\ImmutableRecordException;
 use App\Http\Middleware\EnforceAbsoluteSessionLifetime;
+use App\Http\Middleware\EnsureAffiliateApproved;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
@@ -62,7 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
-            'affiliate.approved' => \App\Http\Middleware\EnsureAffiliateApproved::class,
+            'affiliate.approved' => EnsureAffiliateApproved::class,
         ]);
 
         // [DEVIATION D-05] The public middleware group is the 'web' stack minus
