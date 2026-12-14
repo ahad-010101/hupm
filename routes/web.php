@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AddressLookupController;
+use App\Http\Controllers\Admin\AffiliateController;
 use App\Http\Controllers\Admin\ApplicationController as AdminApplicationController;
 use App\Http\Controllers\Admin\ArrangementController;
 use App\Http\Controllers\Admin\AuditController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\WeatherAlertController;
+use App\Http\Controllers\Affiliate\DashboardController as AffiliateDashboardController;
 use App\Http\Controllers\Ha\DashboardController as HaDashboardController;
 use App\Http\Controllers\Ha\PaymentController as HaPaymentController;
 use App\Http\Controllers\Vendor\TicketController as VendorTicketController;
@@ -173,6 +175,18 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     });
 
     /*
+     | Affiliates (WP-59, D-36)
+     |
+     | Their own details and nothing else, until the client decides what
+     | affiliates are for. Scoped from the session; no route parameter names an
+     | affiliate. No tenant, lease, balance, ledger, payment or maintenance
+     | route exists under this prefix.
+     */
+    Route::middleware('role:affiliate')->prefix('affiliate')->name('affiliate.')->group(function () {
+        Route::get('/', [AffiliateDashboardController::class, 'index'])->name('dashboard');
+    });
+
+    /*
      | Admin console
      */
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
@@ -275,6 +289,12 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
         // a contact name, and it sends email.
         Route::post('housing-authorities/{housingAuthority}/invite', [HousingAuthorityController::class, 'invite'])
             ->whereNumber('housingAuthority')->name('housing-authorities.invite');
+
+        // [WP-59] Affiliates: a record, and a separate decision to give it a
+        // login, which sends email.
+        Route::resource('affiliates', AffiliateController::class)->except(['show']);
+        Route::post('affiliates/{affiliate}/invite', [AffiliateController::class, 'invite'])
+            ->whereNumber('affiliate')->name('affiliates.invite');
 
         // Tenants (API-ADM-05…07). The invite action is separate from update
         // because issuing portal access is a different decision from correcting

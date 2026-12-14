@@ -5,6 +5,7 @@ import UserMenu from '@/Components/UserMenu';
 import {
     BanknotesIcon,
     BookOpenIcon,
+    BriefcaseIcon,
     BuildingLibraryIcon,
     BuildingOffice2Icon,
     ChartBarIcon,
@@ -109,6 +110,9 @@ const NAV_GROUPS = [
              */
             { href: '/admin/housing-authorities', label: 'Housing authorities', icon: BuildingLibraryIcon },
             { href: '/admin/vendors', label: 'Vendors', icon: TruckIcon },
+            // [WP-59] Affiliates beside Vendors: another outside party with
+            // its own login and its own invitation (D-36).
+            { href: '/admin/affiliates', label: 'Affiliates', icon: BriefcaseIcon },
             /*
              | Users (API-ADM-39) is hidden, not built — client decision,
              | 26 Aug 2026: out of scope for now.

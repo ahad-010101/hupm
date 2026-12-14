@@ -95,8 +95,23 @@ class InvitationService
         return $this->createAccount($name, $email, User::ROLE_VENDOR, ['vendor_id' => $vendorId]);
     }
 
+    /** [WP-59] An affiliate login, bound to its record like a contractor's. */
+    public function inviteAffiliate(int $affiliateId, string $name, ?string $email): ?User
+    {
+        if ($email === null || trim($email) === '') {
+            $this->audit->record('auth.invite.skipped', null, [
+                'affiliate_id' => $affiliateId,
+                'reason' => 'no email address on file',
+            ]);
+
+            return null;
+        }
+
+        return $this->createAccount($name, $email, User::ROLE_AFFILIATE, ['affiliate_id' => $affiliateId]);
+    }
+
     /**
-     * One account-creation path for all three.
+     * One account-creation path for every invited role.
      *
      * @param  array<string, int>  $subject  the single column binding this login to its subject
      */

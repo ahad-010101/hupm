@@ -42,6 +42,9 @@ class User extends Authenticatable
 
     public const ROLE_VENDOR = 'vendor';
 
+    /** [WP-59, D-36] What an affiliate can do is still open; today, its own record only. */
+    public const ROLE_AFFILIATE = 'affiliate';
+
     public const STATUS_INVITED = 'invited';
 
     public const STATUS_ACTIVE = 'active';
@@ -111,6 +114,17 @@ class User extends Authenticatable
         return $this->belongsTo(Vendor::class);
     }
 
+    /** [WP-59] The affiliate this account belongs to, if it is an affiliate account. */
+    public function affiliate(): BelongsTo
+    {
+        return $this->belongsTo(Affiliate::class);
+    }
+
+    public function isAffiliate(): bool
+    {
+        return $this->role === self::ROLE_AFFILIATE;
+    }
+
     public function isHousingAuthority(): bool
     {
         return $this->role === self::ROLE_HOUSING_AUTHORITY;
@@ -157,6 +171,7 @@ class User extends Authenticatable
             // can see. Falling through to /portal would 403 them at the door.
             self::ROLE_HOUSING_AUTHORITY => '/agency',
             self::ROLE_VENDOR => '/work',
+            self::ROLE_AFFILIATE => '/affiliate',
             default => '/portal',
         };
     }
