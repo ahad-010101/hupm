@@ -127,3 +127,12 @@ it('limits sign-ups from one address', function () {
 
     expect(Affiliate::count())->toBe(AppServiceProvider::AFFILIATE_SIGNUPS_PER_HOUR);
 });
+
+it('renders the office email with the affiliate\'s company, not the office\'s details', function () {
+    // Mail::fake() never renders a view, so render it here: the layout's
+    // composer owns $company, and a Mailable property of that name is lost.
+    $html = (new AffiliateRegisteredMail('Sam Ortiz', 'Ortiz Relocation', '14 December 2026, 9:00am', 'https://hupm.test/admin/affiliates/1'))->render();
+
+    expect($html)->toContain('Sam Ortiz (Ortiz Relocation) signed up as an affiliate')
+        ->not->toContain('Array');
+});

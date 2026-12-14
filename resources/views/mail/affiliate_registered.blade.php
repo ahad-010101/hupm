@@ -7,7 +7,7 @@
 
 @section('content')
     <p style="margin:0 0 12px;">
-        {{ $company === '' ? $name : $name.' ('.$company.')' }} signed up as an affiliate on {{ $receivedAt }}
+        {{ $affiliateCompany === '' ? $name : $name.' ('.$affiliateCompany.')' }} signed up as an affiliate on {{ $receivedAt }}
         and is waiting for approval.
     </p>
     <p style="margin:0 0 12px;">

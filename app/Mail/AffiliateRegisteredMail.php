@@ -19,9 +19,11 @@ class AffiliateRegisteredMail extends Mailable
     use Queueable;
     use SerializesModels;
 
+    // Not `$company`: the mail layout's view composer owns that name for the
+    // office's own details, and would overwrite it.
     public function __construct(
         public string $name,
-        public string $company,
+        public string $affiliateCompany,
         public string $receivedAt,
         public string $url,
     ) {}

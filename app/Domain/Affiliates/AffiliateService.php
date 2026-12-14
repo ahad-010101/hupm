@@ -211,7 +211,7 @@ class AffiliateService
         try {
             Mail::to($office)->send(new AffiliateRegisteredMail(
                 name: $affiliate->name,
-                company: (string) $affiliate->company,
+                affiliateCompany: (string) $affiliate->company,
                 receivedAt: $this->calendar->now()->format('j F Y, g:ia'),
                 url: url("/admin/affiliates/{$affiliate->id}"),
             ));
