@@ -44,7 +44,12 @@
                 <p style="margin:0 0 8px;">{{ $company['address'] }}</p>
             @endif
             <p style="margin:8px 0 0; color:#9ca3af;">
-                This message was sent to you because you are a resident of a {{ $company['name'] }} property.
+                {{-- [WP-59] Most mail goes to residents; the rest says why it came. --}}
+                @hasSection('reason')
+                    @yield('reason')
+                @else
+                    This message was sent to you because you are a resident of a {{ $company['name'] }} property.
+                @endif
             </p>
         </div>
 

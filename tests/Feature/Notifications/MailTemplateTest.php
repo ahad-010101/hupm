@@ -148,3 +148,54 @@ it('carries the emergency number in every message', function () {
     expect($rendered)->toContain('(404) 555-0199')
         ->and($rendered)->toContain('call 911 first');
 });
+
+/*
+| [WP-59] One invitation email serves every invited role. Each reader is told
+| which account they are getting and what it is for, and only a resident is
+| told about rent.
+*/
+it('names the account each invited role is getting', function (string $role, string $subject, string $purpose) {
+    $data = [...templateData(), 'role' => $role];
+    $template = NotificationTemplate::WelcomeSetPassword;
+
+    $rendered = (new TemplatedMail($template, $template->subject($data), $data))->render();
+
+    expect($template->subject($data))->toBe($subject)
+        ->and($rendered)->toContain($subject)
+        ->and($rendered)->toContain($purpose);
+
+    if ($role !== 'tenant') {
+        expect(strtolower($rendered))->not->toContain('resident')
+            ->and(strtolower($rendered))->not->toContain('pay rent');
+    }
+})->with([
+    'resident' => ['tenant', 'Set up your resident account', 'pay rent'],
+    'contractor' => ['vendor', 'Set up your contractor account', 'maintenance jobs assigned to you'],
+    'agency' => ['housing_authority', 'Set up your agency account', 'the rent your agency funds'],
+    'affiliate' => ['affiliate', 'Set up your affiliate account', 'your affiliate area'],
+    'anyone else' => ['owner', 'Set up your account', 'sign in to our website'],
+]);
+
+it('still writes a resident invitation when no role is given', function () {
+    expect(NotificationTemplate::WelcomeSetPassword->subject([]))->toBe('Set up your resident account');
+});
+
+it('never calls a password reset a resident account', function () {
+    $template = NotificationTemplate::PasswordReset;
+
+    expect(strtolower((new TemplatedMail($template, $template->subject(templateData()), templateData()))->render()))
+        ->not->toContain('resident');
+});
+
+it('tells only residents they are getting mail as a resident', function (NotificationTemplate $template, bool $toResident) {
+    // [WP-59] The footer used to say "you are a resident" on every message,
+    // including an applicant's receipt and the office's own alerts.
+    $rendered = (new TemplatedMail($template, $template->subject(templateData()), templateData()))->render();
+
+    expect(str_contains($rendered, 'because you are a resident'))->toBe($toResident);
+})->with([
+    'rent due' => [NotificationTemplate::RentDue, true],
+    'resident invitation' => [NotificationTemplate::WelcomeSetPassword, true],
+    'password reset' => [NotificationTemplate::PasswordReset, false],
+    'applicant receipt' => [NotificationTemplate::ApplicationReceived, false],
+]);

@@ -5,6 +5,9 @@
      then the figures. The detail table carries counts and timestamps only —
      never a resident's name and never anything resembling bank detail (I-5). --}}
 @extends('mail.layout')
+@section('reason')
+    This message was sent to the {{ $company['name'] }} office.
+@endsection
 @section('title', $alert->subject())
 
 @section('content')

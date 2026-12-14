@@ -4,6 +4,9 @@
      they entered: an email is the least private place a Social Security number,
      an income or an address history could travel, and none of it needs to. --}}
 @extends('mail.layout')
+@section('reason')
+    This message was sent to you because you applied for a home with {{ $company['name'] }}.
+@endsection
 @section('title', 'We received your rental application')
 
 @section('content')

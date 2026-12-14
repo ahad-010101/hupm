@@ -145,6 +145,9 @@ class InvitationService
             $user->email,
             [
                 'name' => $user->name,
+                // [WP-59] Picks the subject and the opening line, so a contractor
+                // is not told they can pay rent.
+                'role' => $user->role,
                 'url' => $this->setPasswordUrl($user, $expiresAt),
                 'expiresOn' => $expiresAt->timezone(config('app.timezone'))->format('j F Y'),
             ],

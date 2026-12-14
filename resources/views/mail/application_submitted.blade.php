@@ -1,5 +1,8 @@
 {{-- [WP-58] To the office. A pointer to the application, never its contents. --}}
 @extends('mail.layout')
+@section('reason')
+    This message was sent to the {{ $company['name'] }} office.
+@endsection
 @section('title', 'New rental application')
 
 @section('content')

@@ -4,6 +4,9 @@
      from a stranger, and the office reads it in a mail client that will happily
      render whatever it is given. --}}
 @extends('mail.layout')
+@section('reason')
+    This message was sent to the {{ $company['name'] }} office.
+@endsection
 @section('title', 'Website enquiry')
 
 @section('content')

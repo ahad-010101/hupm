@@ -2,6 +2,8 @@
 
 namespace App\Domain\Notifications;
 
+use App\Models\User;
+
 /**
  * The twelve transactional triggers named in FR-NTF-01.
  *
@@ -40,7 +42,16 @@ enum NotificationTemplate: string
     public function subject(array $data = []): string
     {
         return match ($this) {
-            self::WelcomeSetPassword => 'Set up your resident account',
+            // [WP-59] One invitation path serves every invited role, so the
+            // subject names the account the reader is actually getting. No
+            // role means a resident, the original and most common case.
+            self::WelcomeSetPassword => match ($data['role'] ?? User::ROLE_TENANT) {
+                User::ROLE_TENANT => 'Set up your resident account',
+                User::ROLE_VENDOR => 'Set up your contractor account',
+                User::ROLE_HOUSING_AUTHORITY => 'Set up your agency account',
+                User::ROLE_AFFILIATE => 'Set up your affiliate account',
+                default => 'Set up your account',
+            },
             self::PasswordReset => 'Reset your password',
             // Keys are camelCase throughout, matching the Blade variables —
             // one naming convention for the whole payload.

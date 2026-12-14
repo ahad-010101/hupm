@@ -176,3 +176,27 @@ it('keeps the affiliate screens to admins', function (string $role) {
 
     expect(Affiliate::count())->toBe(0);
 })->with(['tenant', 'owner', 'housing_authority', 'vendor', 'affiliate']);
+
+it('sends each invited role an invitation that names its own account', function (string $role, string $column, Closure $subject, string $expected) {
+    // [WP-59] The subject actually logged for a real invitation, not just the
+    // template in isolation: the role has to reach the email.
+    $invitations = app(App\Domain\Auth\InvitationService::class);
+    $id = $subject();
+
+    match ($role) {
+        'tenant' => $invitations->invite($id, 'Pat Lee', 'pat@example.test'),
+        'vendor' => $invitations->inviteVendor($id, 'Pat Lee', 'pat@example.test'),
+        'housing_authority' => $invitations->inviteHousingAuthority($id, 'Pat Lee', 'pat@example.test'),
+        'affiliate' => $invitations->inviteAffiliate($id, 'Pat Lee', 'pat@example.test'),
+    };
+
+    expect(DB::table('notification_logs')
+        ->where('template', 'welcome_set_password')
+        ->where('recipient', 'pat@example.test')
+        ->value('subject'))->toBe($expected);
+})->with([
+    'resident' => ['tenant', 'tenant_id', fn () => App\Models\Tenant::factory()->create()->id, 'Set up your resident account'],
+    'contractor' => ['vendor', 'vendor_id', fn () => App\Models\Vendor::factory()->create()->id, 'Set up your contractor account'],
+    'agency' => ['housing_authority', 'housing_authority_id', fn () => App\Models\HousingAuthority::factory()->create()->id, 'Set up your agency account'],
+    'affiliate' => ['affiliate', 'affiliate_id', fn () => Affiliate::create(affiliatePayload())->id, 'Set up your affiliate account'],
+]);
