@@ -10,6 +10,7 @@ import UserMenu from '@/Components/UserMenu';
 const TABS = [
     { href: '/affiliate', label: 'Overview', glyph: '🏠', exact: true },
     { href: '/affiliate/clients', label: 'Clients', glyph: '👥' },
+    { href: '/affiliate/earnings', label: 'Earnings', glyph: '💵' },
 ];
 
 export default function AffiliateLayout({ affiliate = null, header, children }) {

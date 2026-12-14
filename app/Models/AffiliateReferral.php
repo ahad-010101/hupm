@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One renter an affiliate referred.  [WP-61, D-37]
@@ -40,6 +41,12 @@ class AffiliateReferral extends Model
     public function application(): BelongsTo
     {
         return $this->belongsTo(RentalApplication::class, 'rental_application_id');
+    }
+
+    /** [WP-62] The commission this client earned, if any. */
+    public function commission(): HasOne
+    {
+        return $this->hasOne(AffiliateCommission::class);
     }
 
     /** Only a client who has not applied yet may be edited or removed by the affiliate. */

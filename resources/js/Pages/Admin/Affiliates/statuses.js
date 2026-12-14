@@ -30,3 +30,17 @@ export const CLIENT_SOURCE = {
     link: 'Referral link',
     admin: 'Set by the office',
 };
+
+/** [WP-62] Commission and withdrawal status, as the office sees them. */
+export const COMMISSION_STATUS = {
+    pending: { label: 'Waiting for approval', tone: 'pending' },
+    approved: { label: 'Approved', tone: 'settled' },
+    void: { label: 'Void', tone: 'neutral' },
+};
+
+export const WITHDRAWAL_STATUS = {
+    requested: { label: 'Requested', tone: 'pending' },
+    paid: { label: 'Paid', tone: 'settled' },
+    rejected: { label: 'Turned down', tone: 'neutral' },
+    cancelled: { label: 'Cancelled by affiliate', tone: 'neutral' },
+};

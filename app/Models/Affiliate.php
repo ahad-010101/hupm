@@ -61,6 +61,17 @@ class Affiliate extends Model
         return $this->hasMany(AffiliateReferral::class);
     }
 
+    /** [WP-62] What they earned, and what they drew. */
+    public function commissions(): HasMany
+    {
+        return $this->hasMany(AffiliateCommission::class);
+    }
+
+    public function withdrawals(): HasMany
+    {
+        return $this->hasMany(AffiliateWithdrawal::class);
+    }
+
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

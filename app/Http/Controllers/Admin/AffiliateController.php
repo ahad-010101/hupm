@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Affiliates\AffiliateService;
+use App\Domain\Affiliates\CommissionRate;
+use App\Domain\Affiliates\EarningsCalculator;
 use App\Domain\Affiliates\ReferralService;
 use App\Domain\Auth\InvitationService;
 use App\Http\Controllers\Controller;
@@ -10,7 +12,9 @@ use App\Http\Requests\Admin\AffiliateRequest;
 use App\Http\Requests\Admin\ApproveAffiliateRequest;
 use App\Http\Requests\Admin\RejectAffiliateRequest;
 use App\Models\Affiliate;
+use App\Models\AffiliateCommission;
 use App\Models\AffiliateReferral;
+use App\Models\AffiliateWithdrawal;
 use App\Models\User;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
@@ -66,9 +70,9 @@ class AffiliateController extends Controller
         ]);
     }
 
-    public function show(Affiliate $affiliate, ReferralService $referrals): Response
+    public function show(Affiliate $affiliate, ReferralService $referrals, EarningsCalculator $earnings): Response
     {
-        $affiliate->load(['user:id,affiliate_id,status', 'reviewer:id,name', 'referrals.application:id,reference,status']);
+        $affiliate->load(['user:id,affiliate_id,status', 'reviewer:id,name', 'referrals.application:id,reference,status', 'referrals.commission:id,affiliate_referral_id,status']);
 
         return Inertia::render('Admin/Affiliates/Show', [
             'affiliate' => [
@@ -95,6 +99,42 @@ class AffiliateController extends Controller
                 'application' => $r->application ? ['id' => $r->application->id, 'reference' => $r->application->reference] : null,
                 'added_on' => $r->created_at?->toIso8601String(),
             ]),
+            // [WP-62] What they earned and drew. Every total is summed from the
+            // rows on this request (I-1).
+            'summary' => collect($earnings->summary($affiliate))->map(fn ($m) => $m->toDecimalString()),
+            'paidByYear' => collect($earnings->paidByYear($affiliate))
+                ->map(fn ($m, $year) => ['year' => $year, 'amount' => $m->toDecimalString()])
+                ->values(),
+            'commissions' => $affiliate->commissions()
+                ->with(['referral:id,name,rental_application_id', 'lease:id,start_date'])
+                ->latest('id')
+                ->get()
+                ->map(fn (AffiliateCommission $c) => [
+                    'id' => $c->id,
+                    'client' => $c->referral?->name,
+                    'lease_id' => $c->lease_id,
+                    'lease_start' => $c->lease?->start_date?->toDateString(),
+                    'base' => $c->base_amount->toDecimalString(),
+                    'rate' => CommissionRate::toPercent($c->rate_bps),
+                    'amount' => $c->amount->toDecimalString(),
+                    'status' => $c->status,
+                    'void_reason' => $c->void_reason,
+                    'earned_on' => $c->created_at?->toIso8601String(),
+                ]),
+            'withdrawals' => $affiliate->withdrawals()
+                ->latest('requested_at')
+                ->latest('id')
+                ->get()
+                ->map(fn (AffiliateWithdrawal $w) => [
+                    'id' => $w->id,
+                    'amount' => $w->amount->toDecimalString(),
+                    'status' => $w->status,
+                    'requested_at' => $w->requested_at?->toIso8601String(),
+                    'decided_at' => $w->decided_at?->toIso8601String(),
+                    'method' => $w->payout_method ? AffiliateWithdrawal::METHODS[$w->payout_method] : null,
+                    'reference' => $w->payout_reference,
+                    'reason' => $w->rejection_reason,
+                ]),
         ]);
     }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AffiliateLayout from '@/Layouts/AffiliateLayout';
+import Money from '@/Components/Money';
 import { STAGES } from './stages';
 
 /**
@@ -8,7 +9,7 @@ import { STAGES } from './stages';
  *
  * The referral link to share, and how their clients are getting on.
  */
-export default function Dashboard({ affiliate, stages = {} }) {
+export default function Dashboard({ affiliate, stages = {}, earnings = null }) {
     const [copied, setCopied] = useState(false);
 
     const copy = async () => {
@@ -53,6 +54,31 @@ export default function Dashboard({ affiliate, stages = {} }) {
                     {copied ? 'Copied.' : ''}
                 </span>
             </section>
+
+            {earnings && (
+                <section className="mb-5 rounded-lg border border-gray-200 bg-white p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <h2 className="text-lg font-semibold text-gray-900">Your earnings</h2>
+                        <Link href="/affiliate/earnings" className="text-base underline">
+                            See earnings
+                        </Link>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-3 gap-3">
+                        {[
+                            ['Available', earnings.available],
+                            ['Waiting for approval', earnings.pending],
+                            ['Paid to you', earnings.paid],
+                        ].map(([label, value]) => (
+                            <div key={label} className="rounded-md bg-gray-50 p-3">
+                                <dt className="text-sm text-gray-600">{label}</dt>
+                                <dd className="text-lg font-semibold text-gray-900">
+                                    <Money value={value} />
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+            )}
 
             <section className="rounded-lg border border-gray-200 bg-white p-4">
                 <div className="flex items-baseline justify-between gap-3">

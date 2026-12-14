@@ -41,6 +41,10 @@ enum NotificationTemplate: string
     // [WP-60, WP-62] To affiliates, who are not residents either.
     case AffiliateRejected = 'affiliate_rejected';
 
+    // [WP-62] To an affiliate about a withdrawal they asked for.
+    case AffiliateWithdrawalPaid = 'affiliate_withdrawal_paid';
+    case AffiliateWithdrawalRejected = 'affiliate_withdrawal_rejected';
+
     /** @param array<string, mixed> $data */
     public function subject(array $data = []): string
     {
@@ -71,6 +75,8 @@ enum NotificationTemplate: string
             self::SignatureCompleted => 'Your signed document',
             self::WeatherAlert => 'Weather alert for your area',
             self::AffiliateRejected => 'Your affiliate sign-up',
+            self::AffiliateWithdrawalPaid => 'Your withdrawal has been paid',
+            self::AffiliateWithdrawalRejected => 'About your withdrawal request',
             self::ApplicationReceived => 'We received your rental application'
                 .(isset($data['reference']) ? ' ('.$data['reference'].')' : ''),
         };

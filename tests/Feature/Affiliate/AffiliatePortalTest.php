@@ -98,11 +98,11 @@ it('AC-AFF-03 puts no route parameter naming an affiliate under its area', funct
     $routes = collect(app('router')->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'affiliate/') || $route->uri() === 'affiliate');
 
-    // [WP-61] {client} is the only parameter, and it is looked up among the
-    // signed-in affiliate's own referrals (AC-AFF-11). The affiliate itself
-    // always comes from the session.
+    // [WP-61, WP-62] {client} and {withdrawal} are the only parameters, each
+    // looked up among the signed-in affiliate's own records (AC-AFF-11). The
+    // affiliate itself always comes from the session.
     expect($routes)->not->toBeEmpty()
-        ->and($routes->flatMap(fn ($route) => $route->parameterNames())->unique()->values()->all())->toBe(['client']);
+        ->and($routes->flatMap(fn ($route) => $route->parameterNames())->unique()->sort()->values()->all())->toBe(['client', 'withdrawal']);
 });
 
 it('sends a signed-out visitor to the login page', function () {

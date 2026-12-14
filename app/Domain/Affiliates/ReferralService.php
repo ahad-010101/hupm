@@ -3,6 +3,7 @@
 namespace App\Domain\Affiliates;
 
 use App\Models\Affiliate;
+use App\Models\AffiliateCommission;
 use App\Models\AffiliateReferral;
 use App\Models\RentalApplication;
 use App\Models\User;
@@ -138,9 +139,11 @@ class ReferralService
             $current = $application->affiliateReferral()->lockForUpdate()->first();
             $previous = $current?->affiliate_id;
 
-            if ($current && $this->hasCommission($current)) {
-                throw new InvalidArgumentException('A commission has been recorded for this application. '
-                    .'Void the commission before changing who referred it.');
+            // Any commission, even a void one: it is the record of who was
+            // credited, and it is never rewritten.
+            if ($current && $current->commission()->exists()) {
+                throw new InvalidArgumentException('A commission has been recorded for this application, '
+                    .'so who referred it can no longer be changed.');
             }
 
             if ($current?->source === AffiliateReferral::SOURCE_MANUAL) {
@@ -186,10 +189,12 @@ class ReferralService
         };
     }
 
-    /** WP-62 records commissions. Until then, nothing is leased. */
-    protected function hasCommission(AffiliateReferral $referral): bool
+    /** [WP-62] Leased means a commission stands. A voided one falls back to the application. */
+    private function hasCommission(AffiliateReferral $referral): bool
     {
-        return false;
+        $commission = $referral->commission; // eager-load it for lists
+
+        return $commission !== null && $commission->status !== AffiliateCommission::STATUS_VOID;
     }
 
     private function matchByEmail(RentalApplication $application): ?AffiliateReferral

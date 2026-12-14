@@ -54,6 +54,8 @@ function templateData(): array
         'expiresAt' => '5 September 2026',
         'subject' => 'Scheduled maintenance',
         'reference' => 'APP-1001',
+        'method' => 'Check',
+        'payoutReference' => 'Check 1042',
     ];
 }
 
@@ -80,7 +82,10 @@ it('covers every trigger named in FR-NTF-01, plus the WP-58 applicant receipt', 
     //
     // Fourteen since WP-60: affiliate_rejected, to somebody who is not a
     // resident, held to the same rules.
-    expect(NotificationTemplate::cases())->toHaveCount(14);
+    //
+    // Sixteen since WP-62: affiliate_withdrawal_paid and
+    // affiliate_withdrawal_rejected, to affiliates about money they asked for.
+    expect(NotificationTemplate::cases())->toHaveCount(16);
 });
 
 it('UI §8 never tells a tenant a payment failed', function (NotificationTemplate $template) {

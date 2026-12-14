@@ -30,7 +30,7 @@ class ClientController extends Controller
         return Inertia::render('Affiliate/Clients', [
             'affiliate' => $affiliate->only(['name', 'company']),
             'clients' => $affiliate->referrals()
-                ->with('application:id,status')
+                ->with(['application:id,status', 'commission:id,affiliate_referral_id,status'])
                 ->latest()
                 ->latest('id')
                 ->get()

@@ -6,6 +6,7 @@ import Alert from '@/Components/Alert';
 import FormField from '@/Components/FormField';
 import ConfirmDialog from '@/Components/ConfirmDialog';
 import { AFFILIATE_STATUS, ACCOUNT_STATUS, CLIENT_STAGE, CLIENT_SOURCE } from './statuses';
+import AffiliateEarnings from './Earnings';
 
 /**
  * One affiliate.  [WP-60, D-37]
@@ -114,7 +115,16 @@ function Review({ affiliate }) {
     );
 }
 
-export default function Show({ affiliate, clients = [], flash = {}, errors = {} }) {
+export default function Show({
+    affiliate,
+    clients = [],
+    summary = null,
+    paidByYear = [],
+    commissions = [],
+    withdrawals = [],
+    flash = {},
+    errors = {},
+}) {
     const [confirm, setConfirm] = useState(null);
     const [processing, setProcessing] = useState(false);
     const status = AFFILIATE_STATUS[affiliate.status] ?? { label: affiliate.status, tone: 'neutral' };
@@ -255,6 +265,16 @@ export default function Show({ affiliate, clients = [], flash = {}, errors = {} 
                     </div>
                 )}
             </Section>
+
+            {summary && (commissions.length > 0 || withdrawals.length > 0) && (
+                <AffiliateEarnings
+                    summary={summary}
+                    paidByYear={paidByYear}
+                    commissions={commissions}
+                    withdrawals={withdrawals}
+                    error={errors.commission}
+                />
+            )}
 
             {['approved', 'suspended'].includes(affiliate.status) && (
                 <Section title="Sign-in">

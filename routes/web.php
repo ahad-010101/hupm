@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\AddressLookupController;
+use App\Http\Controllers\Admin\AffiliateCommissionController;
 use App\Http\Controllers\Admin\AffiliateController;
+use App\Http\Controllers\Admin\AffiliateWithdrawalController;
 use App\Http\Controllers\Admin\ApplicationController as AdminApplicationController;
 use App\Http\Controllers\Admin\ApplicationReferralController;
 use App\Http\Controllers\Admin\ArrangementController;
@@ -31,6 +33,7 @@ use App\Http\Controllers\Admin\WeatherAlertController;
 use App\Http\Controllers\Admin\WebsiteController;
 use App\Http\Controllers\Affiliate\ClientController as AffiliateClientController;
 use App\Http\Controllers\Affiliate\DashboardController as AffiliateDashboardController;
+use App\Http\Controllers\Affiliate\EarningsController as AffiliateEarningsController;
 use App\Http\Controllers\Ha\DashboardController as HaDashboardController;
 use App\Http\Controllers\Ha\PaymentController as HaPaymentController;
 use App\Http\Controllers\Portal\DashboardController;
@@ -193,6 +196,14 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
             ->whereNumber('client')->name('clients.update');
         Route::delete('/clients/{client}', [AffiliateClientController::class, 'destroy'])
             ->whereNumber('client')->name('clients.destroy');
+
+        // [WP-62] Earnings and withdrawals. {withdrawal} is looked up among the
+        // signed-in affiliate's own, so another's is a 404 (I-9).
+        Route::get('/earnings', [AffiliateEarningsController::class, 'index'])->name('earnings.index');
+        Route::post('/earnings/withdrawals', [AffiliateEarningsController::class, 'store'])
+            ->name('earnings.withdrawals.store');
+        Route::post('/earnings/withdrawals/{withdrawal}/cancel', [AffiliateEarningsController::class, 'cancel'])
+            ->whereNumber('withdrawal')->name('earnings.withdrawals.cancel');
     });
 
     /*
@@ -310,6 +321,18 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
             Route::post("affiliates/{affiliate}/{$action}", [AffiliateController::class, $action])
                 ->whereNumber('affiliate')->name("affiliates.{$action}");
         }
+        // [WP-62] Commissions are the office's decision; withdrawals are paid
+        // outside HUPM and recorded here.
+        Route::post('affiliate-commissions/{commission}/approve', [AffiliateCommissionController::class, 'approve'])
+            ->whereNumber('commission')->name('affiliate-commissions.approve');
+        Route::post('affiliate-commissions/{commission}/void', [AffiliateCommissionController::class, 'void'])
+            ->whereNumber('commission')->name('affiliate-commissions.void');
+        Route::get('affiliate-withdrawals', [AffiliateWithdrawalController::class, 'index'])
+            ->name('affiliate-withdrawals.index');
+        Route::post('affiliate-withdrawals/{withdrawal}/pay', [AffiliateWithdrawalController::class, 'pay'])
+            ->whereNumber('withdrawal')->name('affiliate-withdrawals.pay');
+        Route::post('affiliate-withdrawals/{withdrawal}/reject', [AffiliateWithdrawalController::class, 'reject'])
+            ->whereNumber('withdrawal')->name('affiliate-withdrawals.reject');
 
         // Tenants (API-ADM-05…07). The invite action is separate from update
         // because issuing portal access is a different decision from correcting

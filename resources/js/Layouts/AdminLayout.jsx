@@ -24,6 +24,7 @@ import {
     ShieldCheckIcon,
     TruckIcon,
     UsersIcon,
+    WalletIcon,
     WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline';
 
@@ -113,6 +114,8 @@ const NAV_GROUPS = [
             // [WP-59] Affiliates beside Vendors: another outside party with
             // its own login and its own invitation (D-36).
             { href: '/admin/affiliates', label: 'Affiliates', icon: BriefcaseIcon },
+            // [WP-62] Requests to be paid, waiting for the office.
+            { href: '/admin/affiliate-withdrawals', label: 'Affiliate payouts', icon: WalletIcon },
             /*
              | Users (API-ADM-39) is hidden, not built — client decision,
              | 26 Aug 2026: out of scope for now.

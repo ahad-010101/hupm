@@ -2,10 +2,12 @@
 
 namespace App\Domain\Applications;
 
+use App\Domain\Affiliates\CommissionService;
 use App\Domain\Notifications\NotificationService;
 use App\Domain\Notifications\NotificationTemplate;
 use App\Mail\ApplicationSubmittedMail;
 use App\Models\RentalApplication;
+use App\Models\RentalApplicationDocument;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\ApplicationCertification;
@@ -83,6 +85,7 @@ class ApplicationService
         private readonly AuditLogger $audit,
         private readonly Settings $settings,
         private readonly BusinessCalendar $calendar,
+        private readonly CommissionService $commissions,
     ) {}
 
     public function isOpen(): bool
@@ -334,7 +337,7 @@ class ApplicationService
             if (! $this->hasDocument($application, $kind)) {
                 throw new InvalidArgumentException(sprintf(
                     'Please upload your %s before submitting.',
-                    strtolower(\App\Models\RentalApplicationDocument::KINDS[$kind]),
+                    strtolower(RentalApplicationDocument::KINDS[$kind]),
                 ));
             }
         }
@@ -444,6 +447,9 @@ class ApplicationService
             'reference' => $application->reference,
             'tenant_id' => $tenant->id,
         ]);
+
+        // [WP-62] If the lease came first, the referring affiliate earns now.
+        $this->commissions->earnFor($tenant);
     }
 
     /**

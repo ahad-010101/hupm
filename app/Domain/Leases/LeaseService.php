@@ -2,6 +2,7 @@
 
 namespace App\Domain\Leases;
 
+use App\Domain\Affiliates\CommissionService;
 use App\Domain\Ledger\LedgerService;
 use App\Models\Lease;
 use App\Models\Unit;
@@ -28,6 +29,7 @@ class LeaseService
         private readonly BusinessCalendar $calendar,
         private readonly LedgerService $ledger,
         private readonly Settings $settings,
+        private readonly CommissionService $commissions,
     ) {}
 
     /**
@@ -37,7 +39,7 @@ class LeaseService
      */
     public function create(array $attributes): Lease
     {
-        return DB::transaction(function () use ($attributes) {
+        $lease = DB::transaction(function () use ($attributes) {
             $lease = $this->persist(new Lease, $attributes);
 
             $this->syncUnitStatus($lease);
@@ -46,6 +48,12 @@ class LeaseService
 
             return $lease;
         });
+
+        // [WP-62] An affiliate who referred this tenant earns on their lease.
+        // After the commit, so a commission never outlives a rolled-back lease.
+        $this->earnCommission($lease);
+
+        return $lease;
     }
 
     /**
@@ -97,7 +105,7 @@ class LeaseService
     /** @param array<string, mixed> $attributes */
     public function update(Lease $lease, array $attributes): Lease
     {
-        return DB::transaction(function () use ($lease, $attributes) {
+        $lease = DB::transaction(function () use ($lease, $attributes) {
             // forceFill, not fill: Lease is fully guarded (I-11) so every write
             // comes through this service. Applying the attributes first lets
             // recordChange() capture a real before/after diff.
@@ -109,6 +117,18 @@ class LeaseService
 
             return $lease;
         });
+
+        // [WP-62] A draft lease made active earns now. Idempotent.
+        $this->earnCommission($lease);
+
+        return $lease;
+    }
+
+    private function earnCommission(Lease $lease): void
+    {
+        if ($lease->status === Lease::STATUS_ACTIVE && $lease->tenant) {
+            $this->commissions->earnFor($lease->tenant);
+        }
     }
 
     /**
