@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Public;
 
+use App\Domain\Affiliates\ReferralService;
 use App\Domain\Applications\ApplicationService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\ApplyDocumentsRequest;
@@ -40,13 +41,28 @@ class ApplicationController extends Controller
 {
     public function __construct(
         private readonly ApplicationService $applications,
+        private readonly ReferralService $referrals,
     ) {}
 
     public function start(Request $request): View
     {
         $draft = $this->draft($request);
 
+        // [WP-61] A referral link: /apply?ref=CODE. A valid code is remembered
+        // in the browser so the application is credited when it is submitted,
+        // perhaps days later. An unknown code is ignored without comment.
+        $code = $request->query('ref');
+        $referrer = is_string($code) ? $this->referrals->affiliateForCode($code) : null;
+
+        if ($referrer) {
+            Cookie::queue(ReferralService::COOKIE, $referrer->referral_code, $this->referrals->cookieMinutes(),
+                httpOnly: true, sameSite: 'lax');
+        } else {
+            $referrer = $this->referrals->affiliateForCode($request->cookie(ReferralService::COOKIE));
+        }
+
         return view('public.apply.start', [
+            'referrer' => $referrer ? ($referrer->company ?: $referrer->name) : null,
             'open' => $this->applications->isOpen(),
             'startedAt' => time(),
             'draft' => $draft,
@@ -297,6 +313,9 @@ class ApplicationController extends Controller
                 ->withInput($request->only(['referral_source', 'referral_name']))
                 ->withErrors(['typed_signature' => $e->getMessage()]);
         }
+
+        // [WP-61] Credit the affiliate who referred them, if anyone did.
+        $this->referrals->attribute($application, $request->cookie(ReferralService::COOKIE));
 
         return redirect()->route('public.apply.submitted')
             ->with('application_reference', $application->reference)

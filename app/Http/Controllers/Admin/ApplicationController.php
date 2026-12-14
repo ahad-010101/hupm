@@ -13,6 +13,7 @@ use App\Http\Requests\Public\ApplyEmploymentRequest;
 use App\Http\Requests\Public\ApplyRentalHistoryRequest;
 use App\Http\Requests\Public\ApplySectionEightRequest;
 use App\Http\Requests\Public\SubmitApplicationRequest;
+use App\Models\Affiliate;
 use App\Models\RentalApplication;
 use App\Models\RentalApplicationDocument;
 use App\Support\ApplicationCertification;
@@ -90,7 +91,7 @@ class ApplicationController extends Controller
     {
         $this->assertNotDraft($application);
 
-        $application->load(['documents', 'reviewer:id,name', 'tenant:id,first_name,last_name']);
+        $application->load(['documents', 'reviewer:id,name', 'tenant:id,first_name,last_name', 'affiliateReferral.affiliate:id,name,company']);
 
         $answers = $application->answerSet();
 
@@ -126,6 +127,16 @@ class ApplicationController extends Controller
                     'name' => $application->tenant->fullName(),
                 ] : null,
             ],
+            // [WP-61] Who is credited with this referral, and who could be.
+            'referral' => $application->affiliateReferral ? [
+                'affiliate_id' => $application->affiliateReferral->affiliate_id,
+                'name' => $application->affiliateReferral->affiliate?->name,
+                'source' => $application->affiliateReferral->source,
+            ] : null,
+            'affiliateOptions' => Affiliate::query()
+                ->where('status', Affiliate::STATUS_APPROVED)
+                ->orderBy('name')
+                ->get(['id', 'name', 'company']),
             'answers' => [
                 'personal' => $answers['personal'] ?? [],
                 'employment' => $answers['employment'] ?? [],

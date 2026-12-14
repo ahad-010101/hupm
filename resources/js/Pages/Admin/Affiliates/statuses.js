@@ -15,3 +15,18 @@ export const ACCOUNT_STATUS = {
     invited: { label: 'Invited', tone: 'pending' },
     suspended: { label: 'Suspended', tone: 'neutral' },
 };
+
+/** [WP-61] A client's stage, as the office sees it. Text as well as colour. */
+export const CLIENT_STAGE = {
+    referred: { label: 'Referred', tone: 'neutral' },
+    applied: { label: 'Applied', tone: 'pending' },
+    approved: { label: 'Approved', tone: 'settled' },
+    leased: { label: 'Leased', tone: 'settled' },
+    closed: { label: 'Not going ahead', tone: 'neutral' },
+};
+
+export const CLIENT_SOURCE = {
+    manual: 'Added by the affiliate',
+    link: 'Referral link',
+    admin: 'Set by the office',
+};

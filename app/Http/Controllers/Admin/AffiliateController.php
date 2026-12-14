@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Affiliates\AffiliateService;
+use App\Domain\Affiliates\ReferralService;
 use App\Domain\Auth\InvitationService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AffiliateRequest;
 use App\Http\Requests\Admin\ApproveAffiliateRequest;
 use App\Http\Requests\Admin\RejectAffiliateRequest;
 use App\Models\Affiliate;
+use App\Models\AffiliateReferral;
 use App\Models\User;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +47,7 @@ class AffiliateController extends Controller
         return Inertia::render('Admin/Affiliates/Index', [
             'affiliates' => Affiliate::query()
                 ->with('user:id,affiliate_id,status')
+                ->withCount('referrals')
                 ->when($status, fn ($q) => $q->where('status', $status))
                 // Waiting for a decision first, then by name.
                 ->orderByRaw("status = 'pending' DESC")
@@ -55,16 +58,17 @@ class AffiliateController extends Controller
                     'commission_percent' => $a->commissionPercent(),
                     // Null means no account has been created at all.
                     'account_status' => $a->user?->status,
-                    'is_deletable' => $a->user === null,
+                    'clients' => $a->referrals_count,
+                    'is_deletable' => $a->user === null && $a->referrals_count === 0,
                 ]),
             'filter' => $status,
             'counts' => collect(self::STATUSES)->mapWithKeys(fn ($s) => [$s => (int) ($counts[$s] ?? 0)]),
         ]);
     }
 
-    public function show(Affiliate $affiliate): Response
+    public function show(Affiliate $affiliate, ReferralService $referrals): Response
     {
-        $affiliate->load(['user:id,affiliate_id,status', 'reviewer:id,name']);
+        $affiliate->load(['user:id,affiliate_id,status', 'reviewer:id,name', 'referrals.application:id,reference,status']);
 
         return Inertia::render('Admin/Affiliates/Show', [
             'affiliate' => [
@@ -78,8 +82,19 @@ class AffiliateController extends Controller
                 'reviewed_by' => $affiliate->reviewer?->name,
                 'created_at' => $affiliate->created_at?->toIso8601String(),
                 'account_status' => $affiliate->user?->status,
-                'is_deletable' => $affiliate->user === null,
+                'is_deletable' => $affiliate->isDeletable(),
             ],
+            // [WP-61] Their clients, with the application each one led to.
+            'clients' => $affiliate->referrals->sortByDesc('id')->values()->map(fn (AffiliateReferral $r) => [
+                'id' => $r->id,
+                'name' => $r->name,
+                'email' => $r->email,
+                'phone' => $r->phone,
+                'source' => $r->source,
+                'stage' => $referrals->stage($r),
+                'application' => $r->application ? ['id' => $r->application->id, 'reference' => $r->application->reference] : null,
+                'added_on' => $r->created_at?->toIso8601String(),
+            ]),
         ]);
     }
 
@@ -124,7 +139,7 @@ class AffiliateController extends Controller
     {
         if (! $affiliate->isDeletable()) {
             return redirect()->route('admin.affiliates.index')->withErrors([
-                'affiliate' => "{$affiliate->name} has a login, so the record cannot be removed. "
+                'affiliate' => "{$affiliate->name} has a login or clients, so the record cannot be removed. "
                     .'Suspend them instead.',
             ]);
         }

@@ -6,6 +6,7 @@ use App\Domain\Affiliates\CommissionRate;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -54,6 +55,12 @@ class Affiliate extends Model
         return $this->hasOne(User::class);
     }
 
+    /** [WP-61] The renters this affiliate referred. */
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(AffiliateReferral::class);
+    }
+
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
@@ -70,9 +77,9 @@ class Affiliate extends Model
         return $this->commission_rate_bps === null ? null : CommissionRate::toPercent($this->commission_rate_bps);
     }
 
-    /** A record with a login is not deleted; the account is suspended instead. */
+    /** A record with a login or clients is not deleted; the affiliate is suspended instead. */
     public function isDeletable(): bool
     {
-        return ! $this->user()->exists();
+        return ! $this->user()->exists() && ! $this->referrals()->exists();
     }
 }

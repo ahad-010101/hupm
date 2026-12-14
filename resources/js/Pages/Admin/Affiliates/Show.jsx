@@ -5,7 +5,7 @@ import StatusBadge from '@/Components/StatusBadge';
 import Alert from '@/Components/Alert';
 import FormField from '@/Components/FormField';
 import ConfirmDialog from '@/Components/ConfirmDialog';
-import { AFFILIATE_STATUS, ACCOUNT_STATUS } from './statuses';
+import { AFFILIATE_STATUS, ACCOUNT_STATUS, CLIENT_STAGE, CLIENT_SOURCE } from './statuses';
 
 /**
  * One affiliate.  [WP-60, D-37]
@@ -114,7 +114,7 @@ function Review({ affiliate }) {
     );
 }
 
-export default function Show({ affiliate, flash = {}, errors = {}, children }) {
+export default function Show({ affiliate, clients = [], flash = {}, errors = {} }) {
     const [confirm, setConfirm] = useState(null);
     const [processing, setProcessing] = useState(false);
     const status = AFFILIATE_STATUS[affiliate.status] ?? { label: affiliate.status, tone: 'neutral' };
@@ -202,7 +202,59 @@ export default function Show({ affiliate, flash = {}, errors = {}, children }) {
                 </Section>
             )}
 
-            {children}
+
+            <Section title={`Clients (${clients.length})`}>
+                {clients.length === 0 ? (
+                    <p className="text-base text-gray-700">
+                        None yet. Clients appear here when {affiliate.name} adds them or someone applies through their link.
+                    </p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="min-w-full text-left text-base">
+                            <thead>
+                                <tr className="border-b border-gray-200 text-sm text-gray-600">
+                                    <th scope="col" className="py-2 pr-4 font-medium">Client</th>
+                                    <th scope="col" className="py-2 pr-4 font-medium">How</th>
+                                    <th scope="col" className="py-2 pr-4 font-medium">Stage</th>
+                                    <th scope="col" className="py-2 pr-4 font-medium">Application</th>
+                                    <th scope="col" className="py-2 font-medium">Added</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {clients.map((c) => {
+                                    const stage = CLIENT_STAGE[c.stage] ?? { label: c.stage, tone: 'neutral' };
+                                    return (
+                                        <tr key={c.id}>
+                                            <td className="py-2 pr-4">
+                                                <span className="font-medium text-gray-900">{c.name}</span>
+                                                {(c.email || c.phone) && (
+                                                    <span className="block text-sm text-gray-600">
+                                                        {[c.email, c.phone].filter(Boolean).join(' · ')}
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="py-2 pr-4 text-sm text-gray-700">{CLIENT_SOURCE[c.source] ?? c.source}</td>
+                                            <td className="py-2 pr-4">
+                                                <StatusBadge status={c.stage} label={stage.label} tone={stage.tone} />
+                                            </td>
+                                            <td className="py-2 pr-4">
+                                                {c.application ? (
+                                                    <Link href={`/admin/applications/${c.application.id}`} className="underline">
+                                                        {c.application.reference}
+                                                    </Link>
+                                                ) : (
+                                                    '—'
+                                                )}
+                                            </td>
+                                            <td className="py-2 text-sm text-gray-700">{formatDate(c.added_on)}</td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Section>
 
             {['approved', 'suspended'].includes(affiliate.status) && (
                 <Section title="Sign-in">

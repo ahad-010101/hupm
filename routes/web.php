@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AddressLookupController;
 use App\Http\Controllers\Admin\AffiliateController;
 use App\Http\Controllers\Admin\ApplicationController as AdminApplicationController;
+use App\Http\Controllers\Admin\ApplicationReferralController;
 use App\Http\Controllers\Admin\ArrangementController;
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\BulkChargeController;
@@ -21,17 +22,17 @@ use App\Http\Controllers\Admin\PropertyController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\SettingController;
-use App\Http\Controllers\Admin\SmsConsentController;
 use App\Http\Controllers\Admin\SignatureController as AdminSignatureController;
+use App\Http\Controllers\Admin\SmsConsentController;
 use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\WeatherAlertController;
+use App\Http\Controllers\Admin\WebsiteController;
+use App\Http\Controllers\Affiliate\ClientController as AffiliateClientController;
 use App\Http\Controllers\Affiliate\DashboardController as AffiliateDashboardController;
 use App\Http\Controllers\Ha\DashboardController as HaDashboardController;
 use App\Http\Controllers\Ha\PaymentController as HaPaymentController;
-use App\Http\Controllers\Vendor\TicketController as VendorTicketController;
-use App\Http\Controllers\Admin\WebsiteController;
 use App\Http\Controllers\Portal\DashboardController;
 use App\Http\Controllers\Portal\DocumentController;
 use App\Http\Controllers\Portal\LedgerController as PortalLedgerController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\Portal\NoticeController as PortalNoticeController;
 use App\Http\Controllers\Portal\PaymentController as PortalPaymentController;
 use App\Http\Controllers\Portal\SignatureController as PortalSignatureController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Vendor\TicketController as VendorTicketController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -177,13 +179,20 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
     /*
      | Affiliates (WP-59, D-36)
      |
-     | Their own details and nothing else, until the client decides what
-     | affiliates are for. Scoped from the session; no route parameter names an
-     | affiliate. No tenant, lease, balance, ledger, payment or maintenance
-     | route exists under this prefix.
+     | Their referral link, their clients and (WP-62) their earnings. Scoped
+     | from the session; no route parameter names an affiliate. No tenant,
+     | lease, ledger, payment or maintenance route exists under this prefix.
      */
     Route::middleware(['role:affiliate', 'affiliate.approved'])->prefix('affiliate')->name('affiliate.')->group(function () {
         Route::get('/', [AffiliateDashboardController::class, 'index'])->name('dashboard');
+        // [WP-61] Clients. The {client} is looked up among the signed-in
+        // affiliate's own referrals, so another affiliate's is a 404 (I-9).
+        Route::get('/clients', [AffiliateClientController::class, 'index'])->name('clients.index');
+        Route::post('/clients', [AffiliateClientController::class, 'store'])->name('clients.store');
+        Route::patch('/clients/{client}', [AffiliateClientController::class, 'update'])
+            ->whereNumber('client')->name('clients.update');
+        Route::delete('/clients/{client}', [AffiliateClientController::class, 'destroy'])
+            ->whereNumber('client')->name('clients.destroy');
     });
 
     /*
@@ -314,6 +323,9 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
         Route::get('applications', [AdminApplicationController::class, 'index'])->name('applications.index');
         Route::get('applications/{application}', [AdminApplicationController::class, 'show'])
             ->whereNumber('application')->name('applications.show');
+        // [WP-61] Which affiliate, if any, referred this application.
+        Route::post('applications/{application}/affiliate', ApplicationReferralController::class)
+            ->whereNumber('application')->name('applications.affiliate');
         Route::post('applications/{application}/review', [AdminApplicationController::class, 'review'])
             ->whereNumber('application')->name('applications.review');
         Route::post('applications/{application}/approve', [AdminApplicationController::class, 'approve'])

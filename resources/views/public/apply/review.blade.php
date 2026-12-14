@@ -128,7 +128,7 @@
                         :value="old('referral_source', $application->referral_source)" />
 
         <x-apply.input name="referral_name" label="Did somebody refer you? If so, who?" maxlength="150"
-                       hint="Optional. Their name, so we can thank them."
+                       hint="Optional. Their name, so we can thank them. If they are one of our affiliates, they may be told whether your application is in progress, approved or not going ahead, never your answers or documents."
                        :value="old('referral_name', $answers['review']['referral_name'] ?? '')" />
 
         <h2 class="mt-8 text-xl font-semibold">Certify and sign</h2>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Affiliates\AffiliateService;
 use App\Domain\Auth\InvitationService;
 use App\Models\Affiliate;
 use App\Models\User;
@@ -60,13 +61,19 @@ it('AC-AFF-02 takes an invited affiliate from the link to their own area', funct
             ->where('affiliate.company', 'Reyes Leasing'));
 });
 
-it('AC-AFF-03 sends nothing but the affiliate\'s own name and company', function () {
+it('AC-AFF-03 sends nothing but the affiliate\'s own name, rate and referral link', function () {
     $this->actingAs($this->user)
         ->get('/affiliate')
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Affiliate/Dashboard')
-            ->where('affiliate', ['name' => 'Dana Reyes', 'company' => 'Reyes Leasing'])
+            // [WP-61] The rate and the link are theirs to know; nothing else is.
+            ->where('affiliate', [
+                'name' => 'Dana Reyes',
+                'company' => 'Reyes Leasing',
+                'commission_percent' => '50',
+                'referral_link' => url('/apply?ref='.$this->affiliate->referral_code),
+            ])
             ->missing('tenants')
             ->missing('leases')
             ->missing('balance')
@@ -89,10 +96,13 @@ it('AC-AFF-03 keeps everyone else out of the affiliate area', function (string $
 
 it('AC-AFF-03 puts no route parameter naming an affiliate under its area', function () {
     $routes = collect(app('router')->getRoutes())
-        ->filter(fn ($route) => str_starts_with($route->uri(), 'affiliate'));
+        ->filter(fn ($route) => str_starts_with($route->uri(), 'affiliate/') || $route->uri() === 'affiliate');
 
+    // [WP-61] {client} is the only parameter, and it is looked up among the
+    // signed-in affiliate's own referrals (AC-AFF-11). The affiliate itself
+    // always comes from the session.
     expect($routes)->not->toBeEmpty()
-        ->and($routes->filter(fn ($route) => $route->parameterNames() !== []))->toBeEmpty();
+        ->and($routes->flatMap(fn ($route) => $route->parameterNames())->unique()->values()->all())->toBe(['client']);
 });
 
 it('sends a signed-out visitor to the login page', function () {
@@ -116,7 +126,7 @@ it('AC-AFF-07 refuses the affiliate area unless the affiliate is approved', func
 it('AC-AFF-07 closes a session that was open before the suspension', function () {
     $this->actingAs($this->user)->get('/affiliate')->assertOk();
 
-    app(App\Domain\Affiliates\AffiliateService::class)
+    app(AffiliateService::class)
         ->suspend($this->affiliate, User::factory()->create(['role' => 'admin']));
 
     $this->actingAs($this->user->fresh())->get('/affiliate')->assertForbidden();

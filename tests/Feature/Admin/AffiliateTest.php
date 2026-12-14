@@ -2,7 +2,10 @@
 
 use App\Domain\Auth\InvitationService;
 use App\Models\Affiliate;
+use App\Models\HousingAuthority;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -321,8 +324,8 @@ it('sends each invited role an invitation that names its own account', function 
         ->where('recipient', 'pat@example.test')
         ->value('subject'))->toBe($expected);
 })->with([
-    'resident' => ['tenant', fn () => App\Models\Tenant::factory()->create()->id, 'Set up your resident account'],
-    'contractor' => ['vendor', fn () => App\Models\Vendor::factory()->create()->id, 'Set up your contractor account'],
-    'agency' => ['housing_authority', fn () => App\Models\HousingAuthority::factory()->create()->id, 'Set up your agency account'],
+    'resident' => ['tenant', fn () => Tenant::factory()->create()->id, 'Set up your resident account'],
+    'contractor' => ['vendor', fn () => Vendor::factory()->create()->id, 'Set up your contractor account'],
+    'agency' => ['housing_authority', fn () => HousingAuthority::factory()->create()->id, 'Set up your agency account'],
     'affiliate' => ['affiliate', fn () => Affiliate::factory()->create()->id, 'Set up your affiliate account'],
 ]);

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Tenant;
+use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,7 +91,7 @@ it('AC-PUB-01 exposes no tenant data on any public route', function (string $rou
  */
 
 it('AC-PUB-06 shows an avatar and account link once signed in', function () {
-    $user = App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
+    $user = User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
 
     $this->actingAs($user)->get('/')
         ->assertSee('My account')
@@ -106,7 +108,7 @@ it('AC-PUB-06 still shows the login button to a visitor', function () {
 });
 
 it('AC-PUB-06 sends each role to its own landing page', function (string $role, string $home) {
-    $user = App\Models\User::factory()->create(['role' => $role, 'name' => 'Sam Taylor']);
+    $user = User::factory()->create(['role' => $role, 'name' => 'Sam Taylor']);
 
     $this->actingAs($user)->get('/')->assertSee($home);
 })->with([
@@ -117,8 +119,8 @@ it('AC-PUB-06 sends each role to its own landing page', function (string $role, 
 ]);
 
 it('AC-PUB-01 still shows no tenant name, even to a signed-in resident', function () {
-    $tenant = App\Models\Tenant::factory()->create(['last_name' => 'Winterbottom']);
-    $user = App\Models\User::factory()->create([
+    $tenant = Tenant::factory()->create(['last_name' => 'Winterbottom']);
+    $user = User::factory()->create([
         'role' => 'tenant',
         'tenant_id' => $tenant->id,
         'name' => 'Ada Winterbottom',
@@ -132,14 +134,14 @@ it('AC-PUB-01 still shows no tenant name, even to a signed-in resident', functio
 });
 
 it('AC-PUB-01 ships no JavaScript to a signed-in visitor either', function () {
-    $user = App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
+    $user = User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
 
     // The avatar must not have quietly introduced a menu that needs a bundle.
     $this->actingAs($user)->get('/')->assertDontSee('data-page', escape: false);
 });
 
 it('AC-PUB-06 turns a content login button into the way back to the account', function () {
-    $user = App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
+    $user = User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
 
     // The hero's primary button is content — an editor picked the `login`
     // route. Right for the visitor it was written for; wrong for somebody who
@@ -150,7 +152,7 @@ it('AC-PUB-06 turns a content login button into the way back to the account', fu
 });
 
 it('AC-PUB-06 leaves every other content button alone', function () {
-    $user = App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
+    $user = User::factory()->create(['role' => 'tenant', 'name' => 'Jane Doe']);
 
     // Only `login` is rewritten. A signed-in visitor still wants the emergency
     // page to be the emergency page.
@@ -158,7 +160,7 @@ it('AC-PUB-06 leaves every other content button alone', function () {
 });
 
 it('AC-PUB-06 sends a content login button to the right place per role', function (string $role, string $home) {
-    $user = App\Models\User::factory()->create(['role' => $role, 'name' => 'Sam Taylor']);
+    $user = User::factory()->create(['role' => $role, 'name' => 'Sam Taylor']);
 
     $this->actingAs($user)->get('/')->assertSee($home);
 })->with([

@@ -16,6 +16,19 @@
     <div class="mx-auto max-w-3xl">
         <h1 class="text-3xl font-semibold">Apply to rent a home</h1>
 
+        {{-- [WP-61] Told up front, before anything is typed: who referred them
+             and exactly what that person will be able to see. --}}
+        @if ($referrer)
+            <div role="status" class="mt-6 rounded-lg border border-gray-300 bg-gray-50 p-4">
+                <p class="font-semibold">You were referred by {{ $referrer }}</p>
+                <p class="mt-1 text-gray-800">
+                    If you apply, {{ $referrer }} will see your name and whether your application is in
+                    progress, approved or not going ahead. They will never see your answers, your documents
+                    or the reason for a decision.
+                </p>
+            </div>
+        @endif
+
         @if (session('status'))
             <div role="status" class="mt-6 rounded-lg border-2 border-brand-600 bg-brand-50 p-4">
                 <p class="text-gray-800">{{ session('status') }}</p>

@@ -61,6 +61,61 @@ function Section({ title, rows }) {
     );
 }
 
+// [WP-61, AC-AFF-09] The office decides who referred an application. The
+// link and the email match credit automatically; only this moves a credit.
+function AffiliatePanel({ applicationId, referral, options }) {
+    const current = referral?.affiliate_id ? String(referral.affiliate_id) : '';
+    const form = useForm({ affiliate_id: current });
+    const how = { link: 'their referral link', manual: 'a client they added', admin: 'the office' };
+
+    return (
+        <section className="rounded-lg border border-gray-200 bg-white p-4" aria-label="Affiliate referral">
+            <h2 className="text-lg font-semibold">Affiliate referral</h2>
+            <p className="mt-1 text-base text-gray-700">
+                {referral
+                    ? `Credited to ${referral.name}, through ${how[referral.source] ?? referral.source}.`
+                    : 'Not credited to an affiliate.'}
+            </p>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post(`/admin/applications/${applicationId}/affiliate`, { preserveScroll: true });
+                }}
+                className="mt-3 flex flex-wrap items-end gap-3"
+            >
+                <div>
+                    <label htmlFor="affiliate-credit" className="block text-sm text-gray-600">
+                        Credit this application to
+                    </label>
+                    <select
+                        id="affiliate-credit"
+                        value={form.data.affiliate_id}
+                        onChange={(e) => form.setData('affiliate_id', e.target.value)}
+                        className="mt-1 min-h-touch rounded-md border-gray-300 text-base"
+                    >
+                        <option value="">No affiliate</option>
+                        {options.map((o) => (
+                            <option key={o.id} value={o.id}>
+                                {o.company ? `${o.name} (${o.company})` : o.name}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <button
+                    type="submit"
+                    disabled={form.processing || form.data.affiliate_id === current}
+                    className="inline-flex min-h-touch items-center rounded-md border border-gray-300 bg-white px-4 text-base font-medium hover:bg-gray-50 disabled:opacity-50"
+                >
+                    {form.processing ? 'Saving…' : 'Save'}
+                </button>
+            </form>
+            {form.errors.affiliate_id && (
+                <p className="mt-2 text-base font-medium text-overdue-fg">{form.errors.affiliate_id}</p>
+            )}
+        </section>
+    );
+}
+
 function ReasonPanel({ id, action, title, help, submitLabel, tone, onClose }) {
     const form = useForm({ reason: '' });
 
@@ -109,7 +164,17 @@ function ReasonPanel({ id, action, title, help, submitLabel, tone, onClose }) {
     );
 }
 
-export default function Show({ application: a, answers, labels, documents, downloadUrl, flash = {}, errors = {} }) {
+export default function Show({
+    application: a,
+    answers,
+    labels,
+    documents,
+    downloadUrl,
+    referral = null,
+    affiliateOptions = [],
+    flash = {},
+    errors = {},
+}) {
     const [ssn, setSsn] = useState(null);
     const [ssnError, setSsnError] = useState(null);
     const [revealing, setRevealing] = useState(false);
@@ -426,6 +491,8 @@ export default function Show({ application: a, answers, labels, documents, downl
                         ],
                     ]}
                 />
+
+                <AffiliatePanel applicationId={a.id} referral={referral} options={affiliateOptions} />
             </div>
 
             {/* Permanent deletion — the only way an application is removed. Offered

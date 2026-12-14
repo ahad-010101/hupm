@@ -3,6 +3,7 @@
 use App\Mail\AffiliateRegisteredMail;
 use App\Models\Affiliate;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use App\Support\Settings;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,12 +118,12 @@ it('AC-AFF-05 is closed when sign-ups are switched off', function () {
 });
 
 it('limits sign-ups from one address', function () {
-    foreach (range(1, App\Providers\AppServiceProvider::AFFILIATE_SIGNUPS_PER_HOUR) as $i) {
+    foreach (range(1, AppServiceProvider::AFFILIATE_SIGNUPS_PER_HOUR) as $i) {
         $this->post('/affiliate-program', signup(['email' => "sam{$i}@ortiz.test"]));
     }
 
     $this->post('/affiliate-program', signup(['email' => 'one-more@ortiz.test']))
         ->assertSessionHasErrors('signup_note');
 
-    expect(Affiliate::count())->toBe(App\Providers\AppServiceProvider::AFFILIATE_SIGNUPS_PER_HOUR);
+    expect(Affiliate::count())->toBe(AppServiceProvider::AFFILIATE_SIGNUPS_PER_HOUR);
 });
