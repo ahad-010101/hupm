@@ -182,7 +182,7 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
      | affiliate. No tenant, lease, balance, ledger, payment or maintenance
      | route exists under this prefix.
      */
-    Route::middleware('role:affiliate')->prefix('affiliate')->name('affiliate.')->group(function () {
+    Route::middleware(['role:affiliate', 'affiliate.approved'])->prefix('affiliate')->name('affiliate.')->group(function () {
         Route::get('/', [AffiliateDashboardController::class, 'index'])->name('dashboard');
     });
 
@@ -292,9 +292,15 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
 
         // [WP-59] Affiliates: a record, and a separate decision to give it a
         // login, which sends email.
-        Route::resource('affiliates', AffiliateController::class)->except(['show']);
+        Route::resource('affiliates', AffiliateController::class);
         Route::post('affiliates/{affiliate}/invite', [AffiliateController::class, 'invite'])
             ->whereNumber('affiliate')->name('affiliates.invite');
+        // [WP-60] Review of a public sign-up, and suspension. Each is its own
+        // decision, audited with who made it.
+        foreach (['approve', 'reject', 'suspend', 'reinstate'] as $action) {
+            Route::post("affiliates/{affiliate}/{$action}", [AffiliateController::class, $action])
+                ->whereNumber('affiliate')->name("affiliates.{$action}");
+        }
 
         // Tenants (API-ADM-05…07). The invite action is separate from update
         // because issuing portal access is a different decision from correcting

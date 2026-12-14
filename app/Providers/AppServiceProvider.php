@@ -45,6 +45,9 @@ class AppServiceProvider extends ServiceProvider
     /** [D-35] Text message sign-ups, per address per hour. A household signing up two phones fits. */
     public const SMS_OPT_INS_PER_HOUR = 5;
 
+    /** [WP-60] Affiliate sign-ups, per address per hour. One honest person signs up once. */
+    public const AFFILIATE_SIGNUPS_PER_HOUR = 5;
+
     /**
      * [WP-58] Rental application step posts, per address per hour.
      *
@@ -139,6 +142,13 @@ class AppServiceProvider extends ServiceProvider
                 ->withInput()
                 ->withErrors(['consent' => 'That is several sign-ups in a short time. '
                     .'Please telephone the office and we will add your number.'])));
+
+        RateLimiter::for('affiliate-signup', fn ($request) => Limit::perHour(self::AFFILIATE_SIGNUPS_PER_HOUR)
+            ->by('ip:'.$request->ip())
+            ->response(fn () => redirect()->route('public.affiliate-program')
+                ->withInput()
+                ->withErrors(['signup_note' => 'That is several sign-ups in a short time. '
+                    .'Please telephone the office and we will take your details.'])));
 
         /*
          | Rental applications (WP-58). Keyed on the IP, like the contact form,

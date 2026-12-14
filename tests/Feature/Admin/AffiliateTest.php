@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Auth\InvitationService;
 use App\Models\Affiliate;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -8,11 +9,11 @@ use Illuminate\Support\Facades\Queue;
 
 /*
 |--------------------------------------------------------------------------
-| Affiliates  [WP-59, D-36]
+| Affiliates in the admin console  [WP-59, WP-60, D-37]
 |--------------------------------------------------------------------------
 |
-| An outside party with its own login. What affiliates do is still open; this
-| is the record, the invitation and the access boundary.
+| The record, the review of a public sign-up, the invitation and the access
+| boundary.
 |
 */
 
@@ -31,51 +32,62 @@ function affiliatePayload(array $overrides = []): array
         'email' => 'dana@reyes.test',
         'phone' => '(404) 555-0142',
         'notes' => 'Met at the landlord meetup.',
-        'active' => true,
+        'commission_rate' => '50',
     ], $overrides);
 }
 
-it('AC-AFF-01 adds an affiliate without creating an account', function () {
+it('AC-AFF-01 adds an approved affiliate at a rate, without creating an account', function () {
     $before = User::count();
 
     $this->actingAs($this->admin)
-        ->post('/admin/affiliates', affiliatePayload())
-        ->assertRedirect('/admin/affiliates')
+        ->post('/admin/affiliates', affiliatePayload(['commission_rate' => '12.5']))
+        ->assertSessionHasNoErrors()
         ->assertSessionHas('status', 'Dana Reyes was added.');
 
     $affiliate = Affiliate::sole();
 
-    expect($affiliate->company)->toBe('Reyes Leasing')
-        ->and($affiliate->active)->toBeTrue()
+    expect($affiliate->status)->toBe(Affiliate::STATUS_APPROVED)
+        ->and($affiliate->source)->toBe(Affiliate::SOURCE_ADMIN)
+        ->and($affiliate->commission_rate_bps)->toBe(1250)
+        ->and($affiliate->referral_code)->toHaveLength(8)
         // Access is a separate, deliberate act.
         ->and(User::count())->toBe($before);
 });
 
 it('AC-AFF-01 says what to fix when the form is wrong', function () {
     $this->actingAs($this->admin)
-        ->post('/admin/affiliates', affiliatePayload(['name' => '', 'email' => 'not-an-address']))
+        ->post('/admin/affiliates', affiliatePayload(['name' => '', 'email' => 'not-an-address', 'commission_rate' => '']))
         ->assertSessionHasErrors([
             'name' => "Enter the affiliate's name.",
             'email' => 'Enter an email address the invitation can be sent to.',
+            'commission_rate' => "Enter the commission rate, as a percentage of the first month's rent.",
         ]);
 
     expect(Affiliate::count())->toBe(0);
 });
 
-it('AC-AFF-01 edits an affiliate and can mark it inactive', function () {
-    $affiliate = Affiliate::create(affiliatePayload());
+it('refuses a commission rate that is not a percentage', function (string $rate) {
+    $this->actingAs($this->admin)
+        ->post('/admin/affiliates', affiliatePayload(['commission_rate' => $rate]))
+        ->assertSessionHasErrors('commission_rate');
+
+    expect(Affiliate::count())->toBe(0);
+})->with(['abc', '-5', '100.5', '150', '12.345']);
+
+it('AC-AFF-01 edits an affiliate, and a new rate applies from then on', function () {
+    $affiliate = Affiliate::factory()->create(['name' => 'Dana Reyes']);
 
     $this->actingAs($this->admin)
-        ->patch("/admin/affiliates/{$affiliate->id}", affiliatePayload(['company' => 'Reyes Homes', 'active' => false]))
-        ->assertRedirect('/admin/affiliates');
+        ->patch("/admin/affiliates/{$affiliate->id}", affiliatePayload(['company' => 'Reyes Homes', 'commission_rate' => '40']))
+        ->assertRedirect("/admin/affiliates/{$affiliate->id}");
 
     expect($affiliate->fresh())
         ->company->toBe('Reyes Homes')
-        ->active->toBeFalse();
+        ->commission_rate_bps->toBe(4000);
 });
 
-it('AC-AFF-01 invites an affiliate as one invited account bound to that record', function () {
-    $affiliate = Affiliate::create(affiliatePayload());
+it('AC-AFF-01 invites an approved affiliate as one invited account bound to that record', function () {
+    $affiliate = Affiliate::factory()->create(['name' => 'Dana Reyes', 'email' => 'dana@reyes.test']);
 
     $this->actingAs($this->admin)
         ->post("/admin/affiliates/{$affiliate->id}/invite")
@@ -99,7 +111,7 @@ it('AC-AFF-01 invites an affiliate as one invited account bound to that record',
 });
 
 it('AC-AFF-01 resends the link rather than creating a second account', function () {
-    $affiliate = Affiliate::create(affiliatePayload());
+    $affiliate = Affiliate::factory()->create();
 
     $this->actingAs($this->admin)->post("/admin/affiliates/{$affiliate->id}/invite");
     $this->actingAs($this->admin)->post("/admin/affiliates/{$affiliate->id}/invite")
@@ -110,7 +122,7 @@ it('AC-AFF-01 resends the link rather than creating a second account', function 
 });
 
 it('AC-AFF-01 refuses to invite an affiliate with no email address', function () {
-    $affiliate = Affiliate::create(affiliatePayload(['email' => null]));
+    $affiliate = Affiliate::factory()->create(['name' => 'Dana Reyes', 'email' => null]);
 
     $this->actingAs($this->admin)
         ->post("/admin/affiliates/{$affiliate->id}/invite")
@@ -119,8 +131,18 @@ it('AC-AFF-01 refuses to invite an affiliate with no email address', function ()
     expect(User::where('affiliate_id', $affiliate->id)->count())->toBe(0);
 });
 
+it('AC-AFF-06 will not invite an affiliate who has not been approved', function () {
+    $affiliate = Affiliate::factory()->pending()->create();
+
+    $this->actingAs($this->admin)
+        ->post("/admin/affiliates/{$affiliate->id}/invite")
+        ->assertSessionHasErrors(['invite' => 'Approve this affiliate before inviting them.']);
+
+    expect(User::where('affiliate_id', $affiliate->id)->count())->toBe(0);
+});
+
 it('AC-AFF-01 tells the admin to use password reset for an account already active', function () {
-    $affiliate = Affiliate::create(affiliatePayload());
+    $affiliate = Affiliate::factory()->create();
     User::factory()->create(['role' => User::ROLE_AFFILIATE, 'affiliate_id' => $affiliate->id]);
 
     $this->actingAs($this->admin)
@@ -130,8 +152,90 @@ it('AC-AFF-01 tells the admin to use password reset for an account already activ
     expect(User::where('affiliate_id', $affiliate->id)->count())->toBe(1);
 });
 
+it('AC-AFF-06 approves a sign-up at a rate and sends the sign-in link', function () {
+    $affiliate = Affiliate::factory()->pending()->create(['name' => 'Sam Ortiz', 'email' => 'sam@ortiz.test']);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_rate' => '50'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Sam Ortiz is approved and has been sent a link to set their password.');
+
+    $affiliate->refresh();
+
+    expect($affiliate->status)->toBe(Affiliate::STATUS_APPROVED)
+        ->and($affiliate->commission_rate_bps)->toBe(5000)
+        ->and($affiliate->referral_code)->toMatch('/^[A-HJ-NP-Z2-9]{8}$/')
+        ->and($affiliate->reviewed_by)->toBe($this->admin->id)
+        ->and(User::where('affiliate_id', $affiliate->id)->sole()->status)->toBe(User::STATUS_INVITED);
+
+    expect(DB::table('audit_logs')->where('action', 'affiliate.approved')->exists())->toBeTrue();
+});
+
+it('AC-AFF-06 will not approve without a rate', function () {
+    $affiliate = Affiliate::factory()->pending()->create();
+
+    $this->actingAs($this->admin)
+        ->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_rate' => ''])
+        ->assertSessionHasErrors('commission_rate');
+
+    expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_PENDING);
+});
+
+it('AC-AFF-06 rejects a sign-up with a neutral email and no account', function () {
+    $affiliate = Affiliate::factory()->pending()->create(['email' => 'sam@ortiz.test']);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/affiliates/{$affiliate->id}/reject", ['reason' => 'We are not adding affiliates in your area yet.'])
+        ->assertSessionHasNoErrors();
+
+    expect($affiliate->fresh())
+        ->status->toBe(Affiliate::STATUS_REJECTED)
+        ->rejection_reason->toBe('We are not adding affiliates in your area yet.');
+
+    expect(User::where('affiliate_id', $affiliate->id)->exists())->toBeFalse()
+        ->and(DB::table('notification_logs')
+            ->where('template', 'affiliate_rejected')
+            ->where('recipient', 'sam@ortiz.test')
+            ->exists())->toBeTrue();
+});
+
+it('AC-AFF-06 reviews a sign-up only once', function () {
+    $affiliate = Affiliate::factory()->create();
+
+    $this->actingAs($this->admin)
+        ->post("/admin/affiliates/{$affiliate->id}/reject")
+        ->assertSessionHasErrors(['review' => 'This sign-up has already been reviewed.']);
+
+    expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_APPROVED);
+});
+
+it('AC-AFF-07 suspends an affiliate and their login, and reinstates both', function () {
+    $affiliate = Affiliate::factory()->create();
+    $user = User::factory()->create(['role' => User::ROLE_AFFILIATE, 'affiliate_id' => $affiliate->id]);
+
+    $this->actingAs($this->admin)->post("/admin/affiliates/{$affiliate->id}/suspend")->assertSessionHasNoErrors();
+
+    expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_SUSPENDED)
+        ->and($user->fresh()->status)->toBe(User::STATUS_SUSPENDED);
+
+    $this->actingAs($this->admin)->post("/admin/affiliates/{$affiliate->id}/reinstate")->assertSessionHasNoErrors();
+
+    expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_APPROVED)
+        ->and($user->fresh()->status)->toBe(User::STATUS_ACTIVE);
+});
+
+it('reinstates a login that never set a password as invited, not active', function () {
+    $affiliate = Affiliate::factory()->suspended()->create();
+    $user = User::factory()->invited()->create(['role' => User::ROLE_AFFILIATE, 'affiliate_id' => $affiliate->id]);
+    $user->forceFill(['status' => User::STATUS_SUSPENDED])->save();
+
+    $this->actingAs($this->admin)->post("/admin/affiliates/{$affiliate->id}/reinstate");
+
+    expect($user->fresh()->status)->toBe(User::STATUS_INVITED);
+});
+
 it('AC-AFF-04 removes an affiliate with no login', function () {
-    $affiliate = Affiliate::create(affiliatePayload());
+    $affiliate = Affiliate::factory()->create();
 
     $this->actingAs($this->admin)
         ->delete("/admin/affiliates/{$affiliate->id}")
@@ -141,7 +245,7 @@ it('AC-AFF-04 removes an affiliate with no login', function () {
 });
 
 it('AC-AFF-04 will not remove an affiliate that has a login', function () {
-    $affiliate = Affiliate::create(affiliatePayload());
+    $affiliate = Affiliate::factory()->create();
     User::factory()->create(['role' => User::ROLE_AFFILIATE, 'affiliate_id' => $affiliate->id]);
 
     $this->actingAs($this->admin)
@@ -151,9 +255,10 @@ it('AC-AFF-04 will not remove an affiliate that has a login', function () {
     expect(Affiliate::count())->toBe(1);
 });
 
-it('lists affiliates with their login state for the admin', function () {
-    $invited = Affiliate::create(affiliatePayload());
-    Affiliate::create(affiliatePayload(['name' => 'Ash Kim', 'email' => null]));
+it('lists affiliates with sign-ups waiting first, and filters by status', function () {
+    $invited = Affiliate::factory()->create(['name' => 'Ash Kim']);
+    Affiliate::factory()->create(['name' => 'Bo Park']);
+    Affiliate::factory()->pending()->create(['name' => 'Zed Young']);
     User::factory()->invited()->create(['role' => User::ROLE_AFFILIATE, 'affiliate_id' => $invited->id]);
 
     $this->actingAs($this->admin)
@@ -161,26 +266,47 @@ it('lists affiliates with their login state for the admin', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Admin/Affiliates/Index')
-            ->has('affiliates', 2)
-            ->where('affiliates.0.name', 'Ash Kim')
-            ->where('affiliates.0.account_status', null)
+            ->has('affiliates', 3)
+            ->where('affiliates.0.name', 'Zed Young')
+            ->where('affiliates.1.name', 'Ash Kim')
             ->where('affiliates.1.account_status', User::STATUS_INVITED)
-            ->where('affiliates.1.is_deletable', false));
+            ->where('affiliates.1.commission_percent', '50')
+            ->where('counts.pending', 1)
+            ->where('counts.approved', 2));
+
+    $this->actingAs($this->admin)
+        ->get('/admin/affiliates?status=pending')
+        ->assertInertia(fn ($page) => $page->has('affiliates', 1)->where('filter', 'pending'));
+});
+
+it('shows a sign-up with what they wrote, for review', function () {
+    $affiliate = Affiliate::factory()->pending()->create();
+    $affiliate->forceFill(['signup_note' => 'I run a housing help desk.'])->save();
+
+    $this->actingAs($this->admin)
+        ->get("/admin/affiliates/{$affiliate->id}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Admin/Affiliates/Show')
+            ->where('affiliate.signup_note', 'I run a housing help desk.')
+            ->where('affiliate.referral_link', null));
 });
 
 it('keeps the affiliate screens to admins', function (string $role) {
     $user = User::factory()->create(['role' => $role]);
+    $affiliate = Affiliate::factory()->pending()->create();
 
     $this->actingAs($user)->get('/admin/affiliates')->assertForbidden();
     $this->actingAs($user)->post('/admin/affiliates', affiliatePayload())->assertForbidden();
+    $this->actingAs($user)->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_rate' => '50'])->assertForbidden();
 
-    expect(Affiliate::count())->toBe(0);
+    expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_PENDING);
 })->with(['tenant', 'owner', 'housing_authority', 'vendor', 'affiliate']);
 
-it('sends each invited role an invitation that names its own account', function (string $role, string $column, Closure $subject, string $expected) {
+it('sends each invited role an invitation that names its own account', function (string $role, Closure $subject, string $expected) {
     // [WP-59] The subject actually logged for a real invitation, not just the
     // template in isolation: the role has to reach the email.
-    $invitations = app(App\Domain\Auth\InvitationService::class);
+    $invitations = app(InvitationService::class);
     $id = $subject();
 
     match ($role) {
@@ -195,8 +321,8 @@ it('sends each invited role an invitation that names its own account', function 
         ->where('recipient', 'pat@example.test')
         ->value('subject'))->toBe($expected);
 })->with([
-    'resident' => ['tenant', 'tenant_id', fn () => App\Models\Tenant::factory()->create()->id, 'Set up your resident account'],
-    'contractor' => ['vendor', 'vendor_id', fn () => App\Models\Vendor::factory()->create()->id, 'Set up your contractor account'],
-    'agency' => ['housing_authority', 'housing_authority_id', fn () => App\Models\HousingAuthority::factory()->create()->id, 'Set up your agency account'],
-    'affiliate' => ['affiliate', 'affiliate_id', fn () => Affiliate::create(affiliatePayload())->id, 'Set up your affiliate account'],
+    'resident' => ['tenant', fn () => App\Models\Tenant::factory()->create()->id, 'Set up your resident account'],
+    'contractor' => ['vendor', fn () => App\Models\Vendor::factory()->create()->id, 'Set up your contractor account'],
+    'agency' => ['housing_authority', fn () => App\Models\HousingAuthority::factory()->create()->id, 'Set up your agency account'],
+    'affiliate' => ['affiliate', fn () => Affiliate::factory()->create()->id, 'Set up your affiliate account'],
 ]);

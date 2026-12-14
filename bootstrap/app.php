@@ -62,6 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'affiliate.approved' => \App\Http\Middleware\EnsureAffiliateApproved::class,
         ]);
 
         // [DEVIATION D-05] The public middleware group is the 'web' stack minus

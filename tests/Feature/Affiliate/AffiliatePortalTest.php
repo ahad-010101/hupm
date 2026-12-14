@@ -21,7 +21,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Queue::fake();
 
-    $this->affiliate = Affiliate::create([
+    $this->affiliate = Affiliate::factory()->create([
         'name' => 'Dana Reyes',
         'company' => 'Reyes Leasing',
         'email' => 'dana@reyes.test',
@@ -105,4 +105,19 @@ it('does not let a suspended affiliate sign in', function () {
     $this->post('/login', ['email' => 'dana@reyes.test', 'password' => 'reyes-leasing-password-1']);
 
     $this->assertGuest();
+});
+
+it('AC-AFF-07 refuses the affiliate area unless the affiliate is approved', function (string $status) {
+    $this->affiliate->forceFill(['status' => $status])->save();
+
+    $this->actingAs($this->user)->get('/affiliate')->assertForbidden();
+})->with(['pending', 'rejected', 'suspended']);
+
+it('AC-AFF-07 closes a session that was open before the suspension', function () {
+    $this->actingAs($this->user)->get('/affiliate')->assertOk();
+
+    app(App\Domain\Affiliates\AffiliateService::class)
+        ->suspend($this->affiliate, User::factory()->create(['role' => 'admin']));
+
+    $this->actingAs($this->user->fresh())->get('/affiliate')->assertForbidden();
 });

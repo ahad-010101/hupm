@@ -77,7 +77,10 @@ it('covers every trigger named in FR-NTF-01, plus the WP-58 applicant receipt', 
     // to every rule below, including never naming the housing authority: an
     // applicant who told us they hold a voucher still gets an email that does
     // not repeat it.
-    expect(NotificationTemplate::cases())->toHaveCount(13);
+    //
+    // Fourteen since WP-60: affiliate_rejected, to somebody who is not a
+    // resident, held to the same rules.
+    expect(NotificationTemplate::cases())->toHaveCount(14);
 });
 
 it('UI §8 never tells a tenant a payment failed', function (NotificationTemplate $template) {

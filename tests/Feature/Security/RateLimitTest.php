@@ -309,8 +309,9 @@ it('WP-34 registers no rate limiter the specification does not name', function (
     // `sms-opt-in` added with D-35 (9 Dec 2026), the text message sign-up on
     // /sms: five an hour per IP, so a household signing up two phones fits and
     // a script cannot fill the consent table. Written down in D-35.
+    // affiliate-signup: five an hour per IP for /affiliate-program (WP-60).
     expect($registered)->toBe([
-        'application-submissions', 'applications',
+        'affiliate-signup', 'application-submissions', 'applications',
         'authenticated', 'contact', 'password-reset', 'payments', 'portal-uploads',
         'sms-opt-in',
     ]);

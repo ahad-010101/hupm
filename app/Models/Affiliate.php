@@ -2,30 +2,49 @@
 
 namespace App\Models;
 
+use App\Domain\Affiliates\CommissionRate;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * An outside party with its own login.  [WP-59, D-36]
+ * An outside party who refers renters.  [WP-59, WP-60, D-37]
  *
- * What an affiliate is for is still open (D-36). Until a later work package
- * says otherwise it can see its own record and nothing else.
+ * They either sign up on the public site (pending until the office approves)
+ * or are added by an admin. Approval sets their commission rate and referral
+ * code. Status, rate, code and review fields are privilege and are never
+ * mass-assigned (I-11): AffiliateService sets them.
  */
 class Affiliate extends Model
 {
+    use HasFactory;
+
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_APPROVED = 'approved';
+
+    public const STATUS_REJECTED = 'rejected';
+
+    public const STATUS_SUSPENDED = 'suspended';
+
+    public const SOURCE_ADMIN = 'admin';
+
+    public const SOURCE_SELF = 'self';
+
     protected $fillable = [
         'name',
         'company',
         'phone',
         'email',
         'notes',
-        'active',
     ];
 
     protected function casts(): array
     {
         return [
-            'active' => 'boolean',
+            'commission_rate_bps' => 'integer',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -33,6 +52,22 @@ class Affiliate extends Model
     public function user(): HasOne
     {
         return $this->hasOne(User::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->status === self::STATUS_APPROVED;
+    }
+
+    /** "50" for 5000 bps; null until a rate is set. */
+    public function commissionPercent(): ?string
+    {
+        return $this->commission_rate_bps === null ? null : CommissionRate::toPercent($this->commission_rate_bps);
     }
 
     /** A record with a login is not deleted; the account is suspended instead. */

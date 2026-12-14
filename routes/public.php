@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Public\AffiliateProgramController;
 use App\Http\Controllers\Public\ApplicationController;
 use App\Http\Controllers\Public\ContactController;
 use App\Http\Controllers\Public\HealthController;
@@ -57,6 +58,12 @@ Route::post('/contact', [ContactController::class, 'store'])
  | Text message sign-up (D-35). The web-form opt-in carriers ask to see when
  | they review the client's SMS registration. Records consent; sends nothing.
  */
+// [WP-60, D-37] Affiliate sign-up. A pending record only; the office approves.
+Route::get('/affiliate-program', [AffiliateProgramController::class, 'show'])->name('public.affiliate-program');
+Route::post('/affiliate-program', [AffiliateProgramController::class, 'store'])
+    ->middleware('throttle:affiliate-signup')
+    ->name('public.affiliate-program.store');
+
 Route::get('/sms', [SmsOptInController::class, 'show'])->name('public.sms');
 Route::post('/sms', [SmsOptInController::class, 'store'])
     ->middleware('throttle:sms-opt-in')

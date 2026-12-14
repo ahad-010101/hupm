@@ -12,7 +12,7 @@ export default function Form({ affiliate }) {
         email: affiliate?.email ?? '',
         phone: affiliate?.phone ?? '',
         notes: affiliate?.notes ?? '',
-        active: affiliate?.active ?? true,
+        commission_rate: affiliate?.commission_rate ?? '',
     });
 
     const submit = (e) => {
@@ -71,19 +71,23 @@ export default function Form({ affiliate }) {
                     />
                 </FormField>
 
-                <label className="mb-4 flex min-h-touch items-center gap-3">
-                    <input
-                        type="checkbox"
-                        checked={data.active}
-                        onChange={(e) => setData('active', e.target.checked)}
-                        className="h-5 w-5 rounded border-gray-300 text-brand-600 focus:ring-brand-600"
+                {/* [WP-60] A pending sign-up gets its rate when it is approved. */}
+                {affiliate?.status !== 'pending' && (
+                    <FormField
+                        label="Commission rate (%)"
+                        inputMode="decimal"
+                        hint="A percentage of the first month's rent, for example 50 or 12.5. A change applies to commissions earned from now on."
+                        value={data.commission_rate}
+                        onChange={(e) => setData('commission_rate', e.target.value)}
+                        error={errors.commission_rate}
+                        maxLength={6}
+                        required
                     />
-                    <span className="text-base">Active — currently working with the office</span>
-                </label>
+                )}
 
                 <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row">
                     <Link
-                        href="/admin/affiliates"
+                        href={editing ? `/admin/affiliates/${affiliate.id}` : '/admin/affiliates'}
                         className="inline-flex min-h-touch items-center justify-center rounded-md border border-gray-300 px-4 text-base font-medium hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                     >
                         Cancel

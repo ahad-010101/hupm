@@ -134,6 +134,7 @@
                     {{-- [D-35] Linked from every page, beside the policies it
                          points to, so a carrier reviewer finds it unprompted. --}}
                     <li><a href="{{ route('public.sms') }}" class="underline">Text message sign-up</a></li>
+                    <li><a href="{{ route('public.affiliate-program') }}" class="underline">Become an affiliate</a></li>
                 </ul>
             </div>
         </div>

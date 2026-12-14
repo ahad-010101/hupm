@@ -77,6 +77,14 @@ class SettingsSeeder extends Seeder
             ['applications.retention_days', '', 'string', true,
                 'WP-58. Days a declined or withdrawn application is kept before deletion. Blank means never (client decision, 2026-11-30).'],
 
+            // ── Affiliate programme (WP-60…62, D-37) ────────────────────────
+            ['affiliates.registration_open', 'true', 'bool', false,
+                'WP-60. Whether /affiliate-program takes new affiliate sign-ups. Off shows a closed page.'],
+            ['affiliates.minimum_withdrawal', '50.00', 'string', false,
+                'WP-62, D-37. Smallest withdrawal an affiliate may request. Default to be confirmed by the client.'],
+            ['affiliates.referral_cookie_days', '30', 'int', false,
+                'WP-61. Days a referral link keeps crediting the affiliate in the applicant\'s browser.'],
+
             // ── Company details (not gated, but must be set before go-live) ──
             ['company.timezone', 'America/New_York', 'string', false,
                 'D-07. Every business date resolves here via BusinessCalendar. Storage stays UTC.'],

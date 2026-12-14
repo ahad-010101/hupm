@@ -44,7 +44,7 @@ function publicRoutes(): array
 {
     return [
         '/', '/about', '/services', '/properties', '/resources', '/georgia-rental-info',
-        '/emergency-maintenance', '/contact', '/sms', '/privacypolicy', '/help', '/terms',
+        '/emergency-maintenance', '/contact', '/sms', '/affiliate-program', '/privacypolicy', '/help', '/terms',
     ];
 }
 
