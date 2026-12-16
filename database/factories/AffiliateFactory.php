@@ -33,7 +33,7 @@ class AffiliateFactory extends Factory
             $affiliate->forceFill(array_merge([
                 'status' => Affiliate::STATUS_APPROVED,
                 'source' => Affiliate::SOURCE_ADMIN,
-                'commission_rate_bps' => 5000,
+                'commission_amount' => '250.00',
                 'referral_code' => Str::upper(Str::random(8)),
             ]));
         });
@@ -44,7 +44,7 @@ class AffiliateFactory extends Factory
         return $this->afterMaking(fn (Affiliate $a) => $a->forceFill([
             'status' => Affiliate::STATUS_PENDING,
             'source' => Affiliate::SOURCE_SELF,
-            'commission_rate_bps' => null,
+            'commission_amount' => null,
             'referral_code' => null,
         ]));
     }
@@ -54,8 +54,9 @@ class AffiliateFactory extends Factory
         return $this->afterMaking(fn (Affiliate $a) => $a->forceFill(['status' => Affiliate::STATUS_SUSPENDED]));
     }
 
-    public function rate(int $bps): static
+    /** What a referral pays this affiliate, as a decimal string ("300.00"); null for none. */
+    public function commission(?string $amount): static
     {
-        return $this->afterMaking(fn (Affiliate $a) => $a->forceFill(['commission_rate_bps' => $bps]));
+        return $this->afterMaking(fn (Affiliate $a) => $a->forceFill(['commission_amount' => $amount]));
     }
 }

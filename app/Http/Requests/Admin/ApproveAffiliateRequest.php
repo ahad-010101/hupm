@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Domain\Affiliates\CommissionRate;
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Money;
 
-/** Approve a pending affiliate at a commission rate.  [WP-60, AC-AFF-06] */
+/** Approve a pending affiliate at a fixed commission.  [WP-60, WP-63, AC-AFF-06] */
 class ApproveAffiliateRequest extends BaseFormRequest
 {
     public function authorize(): bool
@@ -16,20 +16,20 @@ class ApproveAffiliateRequest extends BaseFormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['commission_rate' => ['required', ...AffiliateRequest::rateRules()]];
+        return ['commission_amount' => ['required', ...AffiliateRequest::amountRules()]];
     }
 
     /** @return array<string, string> */
     public function messages(): array
     {
         return [
-            'commission_rate.required' => 'Enter the commission rate before approving, as a percentage of the first month\'s rent.',
-            'commission_rate.regex' => 'Enter the commission rate as a number, for example 50 or 12.5.',
+            ...AffiliateRequest::amountMessages('commission_amount'),
+            'commission_amount.required' => 'Enter what a referral pays this affiliate before approving, for example 250.00.',
         ];
     }
 
-    public function rateBps(): int
+    public function commission(): Money
     {
-        return CommissionRate::fromPercent((string) $this->validated('commission_rate'));
+        return $this->money('commission_amount');
     }
 }

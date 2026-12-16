@@ -380,6 +380,47 @@ class SettingsCatalogue
                 'warning' => 'Kept indefinitely, copies of photo ID and Social Security cards only '
                     .'accumulate. Ask the attorney how long a decision needs to stay defensible.',
             ],
+
+            /*
+             | The affiliate programme.  [WP-60…63, D-37, D-38]
+             */
+            'affiliates.default_commission' => [
+                'group' => 'Affiliates',
+                'label' => 'Standard commission per referral ($)',
+                'help' => 'Filled in when you approve or add an affiliate, and shown on the public '
+                    .'affiliate page. You can give any affiliate a different amount on their page. '
+                    .'Changing this does not change what existing affiliates are paid.',
+                'input' => 'number',
+                'min' => 1,
+                'max' => 10000,
+                'step' => '0.01',
+            ],
+            'affiliates.registration_open' => [
+                'group' => 'Affiliates',
+                'label' => 'Take new affiliate sign-ups',
+                'help' => 'Opens the sign-up form at /affiliate-program. While off, the page says sign-ups '
+                    .'are closed. Existing affiliates are not affected.',
+                'input' => 'bool',
+            ],
+            'affiliates.minimum_withdrawal' => [
+                'group' => 'Affiliates',
+                'label' => 'Smallest withdrawal ($)',
+                'help' => 'An affiliate cannot ask to be paid less than this, so the office is not writing '
+                    .'a check for every small amount.',
+                'input' => 'number',
+                'min' => 1,
+                'max' => 10000,
+                'step' => '0.01',
+            ],
+            'affiliates.referral_cookie_days' => [
+                'group' => 'Affiliates',
+                'label' => 'Referral link remembered for (days)',
+                'help' => 'How long after somebody opens an affiliate\'s link an application they start '
+                    .'in the same browser is still credited to that affiliate.',
+                'input' => 'number',
+                'min' => 1,
+                'max' => 365,
+            ],
         ];
     }
 

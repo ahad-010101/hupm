@@ -2,8 +2,8 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import FormField from '@/Components/FormField';
 
-/** Affiliate create/edit.  [WP-59] */
-export default function Form({ affiliate }) {
+/** Affiliate create/edit.  [WP-59, WP-63] */
+export default function Form({ affiliate, defaultCommission = null }) {
     const editing = Boolean(affiliate);
 
     const { data, setData, post, patch, processing, errors } = useForm({
@@ -12,7 +12,8 @@ export default function Form({ affiliate }) {
         email: affiliate?.email ?? '',
         phone: affiliate?.phone ?? '',
         notes: affiliate?.notes ?? '',
-        commission_rate: affiliate?.commission_rate ?? '',
+        // A new affiliate starts at the standard fee from Settings (D-38).
+        commission_amount: affiliate ? (affiliate.commission_amount ?? '') : (defaultCommission ?? ''),
     });
 
     const submit = (e) => {
@@ -71,16 +72,20 @@ export default function Form({ affiliate }) {
                     />
                 </FormField>
 
-                {/* [WP-60] A pending sign-up gets its rate when it is approved. */}
+                {/* [WP-60] A pending sign-up gets its commission when it is approved. */}
                 {affiliate?.status !== 'pending' && (
                     <FormField
-                        label="Commission rate (%)"
+                        label="Commission per referral ($)"
                         inputMode="decimal"
-                        hint="A percentage of the first month's rent, for example 50 or 12.5. A change applies to commissions earned from now on."
-                        value={data.commission_rate}
-                        onChange={(e) => setData('commission_rate', e.target.value)}
-                        error={errors.commission_rate}
-                        maxLength={6}
+                        hint={
+                            'A fixed amount for each renter they refer who signs a lease' +
+                            (defaultCommission ? '; the standard fee is $' + defaultCommission : '') +
+                            '. A change applies to commissions earned from now on.'
+                        }
+                        value={data.commission_amount}
+                        onChange={(e) => setData('commission_amount', e.target.value)}
+                        error={errors.commission_amount}
+                        maxLength={9}
                         required
                     />
                 )}

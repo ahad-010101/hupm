@@ -10,6 +10,7 @@ use App\Models\Affiliate;
 use App\Models\User;
 use App\Support\AuditLogger;
 use App\Support\BusinessCalendar;
+use App\Support\Money;
 use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,14 +22,21 @@ use Throwable;
 /**
  * An affiliate's life: sign-up, review, suspension.  [WP-60, D-37]
  *
- * The only place an affiliate's status, rate or referral code changes, so the
- * rules live once: nobody gets a login before approval, approval always sets a
- * rate, and every decision is audited with who made it.
+ * The only place an affiliate's status, commission or referral code changes, so
+ * the rules live once: nobody gets a login before approval, approval always
+ * sets what a referral pays them, and every decision is audited with who made
+ * it.
  */
 class AffiliateService
 {
     /** No 0/O or 1/I: the code is read aloud and typed from paper. */
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    /** What a referral pays when the office has not said otherwise (D-38). */
+    public const DEFAULT_COMMISSION = '250.00';
+
+    /** A ceiling against a stray keystroke, not a policy. */
+    public const MAX_COMMISSION = '10000.00';
 
     public function __construct(
         private readonly InvitationService $invitations,
@@ -37,6 +45,12 @@ class AffiliateService
         private readonly Settings $settings,
         private readonly BusinessCalendar $calendar,
     ) {}
+
+    /** The fixed amount offered when an affiliate is approved. Office-editable in Settings. */
+    public function defaultCommission(): Money
+    {
+        return $this->settings->money('affiliates.default_commission', Money::fromString(self::DEFAULT_COMMISSION));
+    }
 
     public function registrationOpen(): bool
     {
@@ -84,15 +98,15 @@ class AffiliateService
         return $affiliate;
     }
 
-    /** Added by an admin: approved from the start, at the rate they set. No login until invited. */
-    public function createApproved(array $attributes, int $rateBps, User $actor): Affiliate
+    /** Added by an admin: approved from the start, at the amount they set. No login until invited. */
+    public function createApproved(array $attributes, Money $commission, User $actor): Affiliate
     {
-        return DB::transaction(function () use ($attributes, $rateBps, $actor) {
+        return DB::transaction(function () use ($attributes, $commission, $actor) {
             $affiliate = new Affiliate($attributes);
             $affiliate->forceFill([
                 'status' => Affiliate::STATUS_APPROVED,
                 'source' => Affiliate::SOURCE_ADMIN,
-                'commission_rate_bps' => $this->checkedRate($rateBps),
+                'commission_amount' => $this->checkedCommission($commission),
                 'referral_code' => $this->newReferralCode(),
                 'reviewed_at' => now(),
                 'reviewed_by' => $actor->id,
@@ -100,20 +114,23 @@ class AffiliateService
 
             $this->audit->record('affiliate.created', $affiliate, [
                 ...$attributes,
-                'commission_rate_bps' => $rateBps,
+                'commission_amount' => $commission->toDecimalString(),
             ]);
 
             return $affiliate;
         });
     }
 
-    /** Contact details, and the rate once approved. A new rate applies to future commissions only. */
-    public function update(Affiliate $affiliate, array $attributes, ?int $rateBps): void
+    /**
+     * Contact details, and the commission once approved. A new amount applies
+     * to commissions earned from now on; one already recorded keeps its own.
+     */
+    public function update(Affiliate $affiliate, array $attributes, ?Money $commission): void
     {
         $affiliate->fill($attributes);
 
-        if ($rateBps !== null && $affiliate->status !== Affiliate::STATUS_PENDING) {
-            $affiliate->commission_rate_bps = $this->checkedRate($rateBps);
+        if ($commission !== null && $affiliate->status !== Affiliate::STATUS_PENDING) {
+            $affiliate->commission_amount = $this->checkedCommission($commission);
         }
 
         $this->audit->recordChange('affiliate.updated', $affiliate);
@@ -121,25 +138,25 @@ class AffiliateService
     }
 
     /**
-     * The office says yes (AC-AFF-06). Sets the rate and referral code, then
+     * The office says yes (AC-AFF-06). Sets the commission and referral code, then
      * sends the set-password invite. An affiliate with no email address is
      * approved but cannot be invited until one is added.
      */
-    public function approve(Affiliate $affiliate, int $rateBps, User $actor): void
+    public function approve(Affiliate $affiliate, Money $commission, User $actor): void
     {
         $this->assertStatus($affiliate, Affiliate::STATUS_PENDING, 'Only a pending affiliate can be approved.');
 
-        DB::transaction(function () use ($affiliate, $rateBps, $actor) {
+        DB::transaction(function () use ($affiliate, $commission, $actor) {
             $affiliate->forceFill([
                 'status' => Affiliate::STATUS_APPROVED,
-                'commission_rate_bps' => $this->checkedRate($rateBps),
+                'commission_amount' => $this->checkedCommission($commission),
                 'referral_code' => $affiliate->referral_code ?? $this->newReferralCode(),
                 'rejection_reason' => null,
                 'reviewed_at' => now(),
                 'reviewed_by' => $actor->id,
             ])->save();
 
-            $this->audit->record('affiliate.approved', $affiliate, ['commission_rate_bps' => $rateBps]);
+            $this->audit->record('affiliate.approved', $affiliate, ['commission_amount' => $commission->toDecimalString()]);
         });
 
         if ($affiliate->email && ! $affiliate->user()->exists()) {
@@ -231,13 +248,13 @@ class AffiliateService
         }
     }
 
-    private function checkedRate(int $bps): int
+    private function checkedCommission(Money $amount): Money
     {
-        if ($bps < 0 || $bps > CommissionRate::MAX_BPS) {
-            throw new InvalidArgumentException('A commission rate is between 0% and 100%.');
+        if (! $amount->isPositive() || $amount->greaterThan(Money::fromString(self::MAX_COMMISSION))) {
+            throw new InvalidArgumentException('A commission is more than $0.00 and no more than $10,000.00.');
         }
 
-        return $bps;
+        return $amount;
     }
 
     private function newReferralCode(): string

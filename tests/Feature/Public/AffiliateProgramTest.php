@@ -50,6 +50,14 @@ it('shows the sign-up page as plain Blade with a form', function () {
         ->assertDontSee('data-page=', false);
 });
 
+it('D-38 tells a prospective affiliate the standard commission from Settings', function () {
+    $this->get('/affiliate-program')->assertSee('you earn $250.00.', false);
+
+    app(Settings::class)->set('affiliates.default_commission', '300.00');
+
+    $this->get('/affiliate-program')->assertSee('you earn $300.00.', false)->assertDontSee('first month');
+});
+
 it('AC-AFF-05 creates one pending affiliate, no account, and tells the office', function () {
     $users = User::count();
 
@@ -62,7 +70,7 @@ it('AC-AFF-05 creates one pending affiliate, no account, and tells the office', 
     expect($affiliate->status)->toBe(Affiliate::STATUS_PENDING)
         ->and($affiliate->source)->toBe(Affiliate::SOURCE_SELF)
         ->and($affiliate->signup_note)->toBe('I help families relocating to Atlanta find rentals.')
-        ->and($affiliate->commission_rate_bps)->toBeNull()
+        ->and($affiliate->commission_amount)->toBeNull()
         ->and($affiliate->referral_code)->toBeNull()
         ->and(User::count())->toBe($users);
 

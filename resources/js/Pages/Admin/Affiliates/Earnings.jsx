@@ -6,7 +6,10 @@ import ConfirmDialog from '@/Components/ConfirmDialog';
 import { COMMISSION_STATUS, WITHDRAWAL_STATUS } from './statuses';
 
 /**
- * An affiliate's commissions and withdrawals, for the office.  [WP-62]
+ * An affiliate's commissions and withdrawals, for the office.  [WP-62, WP-63]
+ *
+ * A pending commission's amount can be changed before it is approved
+ * (AC-AFF-17); after that it is fixed, and a correction is a void.
  *
  * A section of Admin/Affiliates/Show, kept in its own file. Not a page: the
  * Inertia resolver only loads .jsx files that are rendered by name, and this
@@ -38,6 +41,15 @@ export default function AffiliateEarnings({ summary, paidByYear = [], commission
     const [voiding, setVoiding] = useState(null);
     const [reason, setReason] = useState('');
     const [processing, setProcessing] = useState(false);
+    const [adjusting, setAdjusting] = useState(null);
+    const [amount, setAmount] = useState('');
+    const [amountError, setAmountError] = useState(null);
+
+    const startAdjusting = (c) => {
+        setAmount(c.amount);
+        setAmountError(null);
+        setAdjusting(c);
+    };
 
     const approve = (id) =>
         router.post(`/admin/affiliate-commissions/${id}/approve`, {}, { preserveScroll: true });
@@ -98,9 +110,6 @@ export default function AffiliateEarnings({ summary, paidByYear = [], commission
                                         <td className="py-2 pr-4 text-sm">{shortDate(c.lease_start)}</td>
                                         <td className="py-2 pr-4">
                                             <span className="font-semibold"><Money value={c.amount} /></span>
-                                            <span className="block text-sm text-gray-600">
-                                                {c.rate}% of <Money value={c.base} />
-                                            </span>
                                         </td>
                                         <td className="py-2 pr-4">
                                             <StatusBadge status={c.status} label={s.label} tone={s.tone} />
@@ -108,9 +117,14 @@ export default function AffiliateEarnings({ summary, paidByYear = [], commission
                                         </td>
                                         <td className="whitespace-nowrap py-2 text-right">
                                             {c.status === 'pending' && (
-                                                <button type="button" onClick={() => approve(c.id)} className="mr-4 min-h-touch underline">
-                                                    Approve
-                                                </button>
+                                                <>
+                                                    <button type="button" onClick={() => approve(c.id)} className="mr-4 min-h-touch underline">
+                                                        Approve
+                                                    </button>
+                                                    <button type="button" onClick={() => startAdjusting(c)} className="mr-4 min-h-touch underline">
+                                                        Change amount
+                                                    </button>
+                                                </>
                                             )}
                                             {c.status !== 'void' && (
                                                 <button
@@ -205,6 +219,51 @@ export default function AffiliateEarnings({ summary, paidByYear = [], commission
                     onChange={(e) => setReason(e.target.value)}
                     className="mt-1 block w-full rounded-md border-gray-300 text-base"
                 />
+            </ConfirmDialog>
+
+            <ConfirmDialog
+                open={adjusting !== null}
+                title={adjusting ? `Change the commission for ${adjusting.client}?` : ''}
+                confirmLabel="Save amount"
+                processing={processing}
+                onCancel={() => setAdjusting(null)}
+                onConfirm={() => {
+                    setProcessing(true);
+                    router.patch(
+                        `/admin/affiliate-commissions/${adjusting.id}`,
+                        { amount },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => setAdjusting(null),
+                            onError: (errs) => setAmountError(errs.amount ?? errs.commission ?? 'That amount could not be saved.'),
+                            onFinish: () => setProcessing(false),
+                        },
+                    );
+                }}
+            >
+                <p className="mb-3">
+                    Only this commission changes. What a referral pays this affiliate from now on is set with Edit
+                    details.
+                </p>
+                <label htmlFor="adjust-amount" className="block text-sm font-medium text-gray-800">
+                    Amount ($)
+                </label>
+                <input
+                    id="adjust-amount"
+                    type="text"
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    maxLength={9}
+                    aria-invalid={amountError ? 'true' : undefined}
+                    aria-describedby={amountError ? 'adjust-amount-error' : undefined}
+                    className="mt-1 block w-full rounded-md border-gray-300 text-base shadow-sm focus:border-brand-600 focus:ring-brand-600"
+                />
+                {amountError && (
+                    <p id="adjust-amount-error" role="alert" className="mt-1 text-sm text-overdue-fg">
+                        {amountError}
+                    </p>
+                )}
             </ConfirmDialog>
         </section>
     );

@@ -1,11 +1,13 @@
 <?php
 
+use App\Domain\Affiliates\AffiliateService;
 use App\Domain\Auth\InvitationService;
 use App\Models\Affiliate;
 use App\Models\HousingAuthority;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -35,15 +37,15 @@ function affiliatePayload(array $overrides = []): array
         'email' => 'dana@reyes.test',
         'phone' => '(404) 555-0142',
         'notes' => 'Met at the landlord meetup.',
-        'commission_rate' => '50',
+        'commission_amount' => '250.00',
     ], $overrides);
 }
 
-it('AC-AFF-01 adds an approved affiliate at a rate, without creating an account', function () {
+it('AC-AFF-01 adds an approved affiliate at a fixed commission, without creating an account', function () {
     $before = User::count();
 
     $this->actingAs($this->admin)
-        ->post('/admin/affiliates', affiliatePayload(['commission_rate' => '12.5']))
+        ->post('/admin/affiliates', affiliatePayload(['commission_amount' => '300']))
         ->assertSessionHasNoErrors()
         ->assertSessionHas('status', 'Dana Reyes was added.');
 
@@ -51,7 +53,7 @@ it('AC-AFF-01 adds an approved affiliate at a rate, without creating an account'
 
     expect($affiliate->status)->toBe(Affiliate::STATUS_APPROVED)
         ->and($affiliate->source)->toBe(Affiliate::SOURCE_ADMIN)
-        ->and($affiliate->commission_rate_bps)->toBe(1250)
+        ->and($affiliate->commission_amount->toDecimalString())->toBe('300.00')
         ->and($affiliate->referral_code)->toHaveLength(8)
         // Access is a separate, deliberate act.
         ->and(User::count())->toBe($before);
@@ -59,34 +61,59 @@ it('AC-AFF-01 adds an approved affiliate at a rate, without creating an account'
 
 it('AC-AFF-01 says what to fix when the form is wrong', function () {
     $this->actingAs($this->admin)
-        ->post('/admin/affiliates', affiliatePayload(['name' => '', 'email' => 'not-an-address', 'commission_rate' => '']))
+        ->post('/admin/affiliates', affiliatePayload(['name' => '', 'email' => 'not-an-address', 'commission_amount' => '']))
         ->assertSessionHasErrors([
             'name' => "Enter the affiliate's name.",
             'email' => 'Enter an email address the invitation can be sent to.',
-            'commission_rate' => "Enter the commission rate, as a percentage of the first month's rent.",
+            'commission_amount' => 'Enter what a referral pays this affiliate, for example 250.00.',
         ]);
 
     expect(Affiliate::count())->toBe(0);
 });
 
-it('refuses a commission rate that is not a percentage', function (string $rate) {
+it('refuses a commission that is not dollars and cents between $0.01 and $10,000.00', function (string $amount) {
     $this->actingAs($this->admin)
-        ->post('/admin/affiliates', affiliatePayload(['commission_rate' => $rate]))
-        ->assertSessionHasErrors('commission_rate');
+        ->post('/admin/affiliates', affiliatePayload(['commission_amount' => $amount]))
+        ->assertSessionHasErrors('commission_amount');
 
     expect(Affiliate::count())->toBe(0);
-})->with(['abc', '-5', '100.5', '150', '12.345']);
+})->with(['abc', '-5', '0', '10000.01', '250.005', '50%']);
 
-it('AC-AFF-01 edits an affiliate, and a new rate applies from then on', function () {
+it('AC-AFF-01 edits an affiliate, and a new commission applies from then on', function () {
     $affiliate = Affiliate::factory()->create(['name' => 'Dana Reyes']);
 
     $this->actingAs($this->admin)
-        ->patch("/admin/affiliates/{$affiliate->id}", affiliatePayload(['company' => 'Reyes Homes', 'commission_rate' => '40']))
+        ->patch("/admin/affiliates/{$affiliate->id}", affiliatePayload(['company' => 'Reyes Homes', 'commission_amount' => '400.00']))
         ->assertRedirect("/admin/affiliates/{$affiliate->id}");
 
     expect($affiliate->fresh())
         ->company->toBe('Reyes Homes')
-        ->commission_rate_bps->toBe(4000);
+        ->and($affiliate->fresh()->commission_amount->toDecimalString())->toBe('400.00');
+});
+
+it('D-38 offers the standard commission from Settings when adding or approving an affiliate', function () {
+    app(Settings::class)->set('affiliates.default_commission', '275.00');
+    $pending = Affiliate::factory()->pending()->create();
+
+    $this->actingAs($this->admin)->get('/admin/affiliates/create')
+        ->assertInertia(fn ($page) => $page->where('defaultCommission', '275.00'));
+
+    $this->actingAs($this->admin)->get("/admin/affiliates/{$pending->id}")
+        ->assertInertia(fn ($page) => $page->where('defaultCommission', '275.00'));
+});
+
+it('D-38 ships with a standard commission of $250.00, editable from the settings screen', function () {
+    expect(app(AffiliateService::class)->defaultCommission()->toDecimalString())->toBe('250.00');
+
+    $this->actingAs($this->admin)
+        ->patch('/admin/settings', ['key' => 'affiliates.default_commission', 'value' => '300.00'])
+        ->assertSessionHasNoErrors();
+
+    expect(app(AffiliateService::class)->defaultCommission()->toDecimalString())->toBe('300.00');
+
+    $this->actingAs($this->admin)
+        ->patch('/admin/settings', ['key' => 'affiliates.default_commission', 'value' => '0'])
+        ->assertSessionHasErrors('value');
 });
 
 it('AC-AFF-01 invites an approved affiliate as one invited account bound to that record', function () {
@@ -155,18 +182,18 @@ it('AC-AFF-01 tells the admin to use password reset for an account already activ
     expect(User::where('affiliate_id', $affiliate->id)->count())->toBe(1);
 });
 
-it('AC-AFF-06 approves a sign-up at a rate and sends the sign-in link', function () {
+it('AC-AFF-06 approves a sign-up at a fixed commission and sends the sign-in link', function () {
     $affiliate = Affiliate::factory()->pending()->create(['name' => 'Sam Ortiz', 'email' => 'sam@ortiz.test']);
 
     $this->actingAs($this->admin)
-        ->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_rate' => '50'])
+        ->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_amount' => '250.00'])
         ->assertSessionHasNoErrors()
         ->assertSessionHas('status', 'Sam Ortiz is approved and has been sent a link to set their password.');
 
     $affiliate->refresh();
 
     expect($affiliate->status)->toBe(Affiliate::STATUS_APPROVED)
-        ->and($affiliate->commission_rate_bps)->toBe(5000)
+        ->and($affiliate->commission_amount->toDecimalString())->toBe('250.00')
         ->and($affiliate->referral_code)->toMatch('/^[A-HJ-NP-Z2-9]{8}$/')
         ->and($affiliate->reviewed_by)->toBe($this->admin->id)
         ->and(User::where('affiliate_id', $affiliate->id)->sole()->status)->toBe(User::STATUS_INVITED);
@@ -174,12 +201,12 @@ it('AC-AFF-06 approves a sign-up at a rate and sends the sign-in link', function
     expect(DB::table('audit_logs')->where('action', 'affiliate.approved')->exists())->toBeTrue();
 });
 
-it('AC-AFF-06 will not approve without a rate', function () {
+it('AC-AFF-06 will not approve without a commission', function () {
     $affiliate = Affiliate::factory()->pending()->create();
 
     $this->actingAs($this->admin)
-        ->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_rate' => ''])
-        ->assertSessionHasErrors('commission_rate');
+        ->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_amount' => ''])
+        ->assertSessionHasErrors(['commission_amount' => 'Enter what a referral pays this affiliate before approving, for example 250.00.']);
 
     expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_PENDING);
 });
@@ -273,7 +300,7 @@ it('lists affiliates with sign-ups waiting first, and filters by status', functi
             ->where('affiliates.0.name', 'Zed Young')
             ->where('affiliates.1.name', 'Ash Kim')
             ->where('affiliates.1.account_status', User::STATUS_INVITED)
-            ->where('affiliates.1.commission_percent', '50')
+            ->where('affiliates.1.commission_amount', '250.00')
             ->where('counts.pending', 1)
             ->where('counts.approved', 2));
 
@@ -301,7 +328,7 @@ it('keeps the affiliate screens to admins', function (string $role) {
 
     $this->actingAs($user)->get('/admin/affiliates')->assertForbidden();
     $this->actingAs($user)->post('/admin/affiliates', affiliatePayload())->assertForbidden();
-    $this->actingAs($user)->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_rate' => '50'])->assertForbidden();
+    $this->actingAs($user)->post("/admin/affiliates/{$affiliate->id}/approve", ['commission_amount' => '250.00'])->assertForbidden();
 
     expect($affiliate->fresh()->status)->toBe(Affiliate::STATUS_PENDING);
 })->with(['tenant', 'owner', 'housing_authority', 'vendor', 'affiliate']);

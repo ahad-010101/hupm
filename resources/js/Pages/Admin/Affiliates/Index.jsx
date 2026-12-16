@@ -6,6 +6,7 @@ import EmptyState from '@/Components/EmptyState';
 import StatusBadge from '@/Components/StatusBadge';
 import Alert from '@/Components/Alert';
 import ConfirmDialog from '@/Components/ConfirmDialog';
+import Money from '@/Components/Money';
 import { AFFILIATE_STATUS, ACCOUNT_STATUS } from './statuses';
 
 /**
@@ -51,10 +52,10 @@ export default function Index({ affiliates, filter = null, counts = {}, flash = 
             },
         },
         {
-            key: 'commission_percent',
-            header: 'Commission',
+            key: 'commission_amount',
+            header: 'Per referral',
             align: 'right',
-            render: (a) => (a.commission_percent === null ? '—' : `${a.commission_percent}%`),
+            render: (a) => (a.commission_amount === null ? '—' : <Money value={a.commission_amount} />),
         },
         {
             key: 'account_status',

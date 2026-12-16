@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Affiliate;
 
-use App\Domain\Affiliates\CommissionRate;
 use App\Domain\Affiliates\EarningsCalculator;
 use App\Domain\Affiliates\WithdrawalService;
 use App\Http\Controllers\Controller;
@@ -45,8 +44,6 @@ class EarningsController extends Controller
                     'id' => $c->id,
                     'client' => $c->referral?->name,
                     'lease_start' => $c->lease?->start_date?->toDateString(),
-                    'base' => $c->base_amount->toDecimalString(),
-                    'rate' => CommissionRate::toPercent($c->rate_bps),
                     'amount' => $c->amount->toDecimalString(),
                     'status' => $c->status,
                     'earned_on' => $c->created_at?->toIso8601String(),

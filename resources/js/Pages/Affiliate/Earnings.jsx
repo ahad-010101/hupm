@@ -129,10 +129,11 @@ export default function Earnings({ affiliate, summary, minimum, commissions, wit
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div>
                                             <p className="text-base font-semibold text-gray-900">{c.client}</p>
-                                            <p className="text-sm text-gray-600">
-                                                {c.rate}% of <Money value={c.base} />
-                                                {c.lease_start && ` · lease from ${formatLongDate(c.lease_start)}`}
-                                            </p>
+                                            {c.lease_start && (
+                                                <p className="text-sm text-gray-600">
+                                                    Lease from {formatLongDate(c.lease_start)}
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="text-right">
                                             <p className="text-lg font-semibold">

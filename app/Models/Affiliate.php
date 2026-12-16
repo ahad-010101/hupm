@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Domain\Affiliates\CommissionRate;
+use App\Casts\MoneyCast;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * An outside party who refers renters.  [WP-59, WP-60, D-37]
  *
  * They either sign up on the public site (pending until the office approves)
- * or are added by an admin. Approval sets their commission rate and referral
- * code. Status, rate, code and review fields are privilege and are never
+ * or are added by an admin. Approval sets the fixed amount a referral pays
+ * them (D-38) and their referral code. Status, amount, code and review fields
+ * are privilege and are never
  * mass-assigned (I-11): AffiliateService sets them.
  */
 class Affiliate extends Model
@@ -44,7 +45,7 @@ class Affiliate extends Model
     protected function casts(): array
     {
         return [
-            'commission_rate_bps' => 'integer',
+            'commission_amount' => MoneyCast::class,
             'reviewed_at' => 'datetime',
         ];
     }
@@ -80,12 +81,6 @@ class Affiliate extends Model
     public function isApproved(): bool
     {
         return $this->status === self::STATUS_APPROVED;
-    }
-
-    /** "50" for 5000 bps; null until a rate is set. */
-    public function commissionPercent(): ?string
-    {
-        return $this->commission_rate_bps === null ? null : CommissionRate::toPercent($this->commission_rate_bps);
     }
 
     /** A record with a login or clients is not deleted; the affiliate is suspended instead. */

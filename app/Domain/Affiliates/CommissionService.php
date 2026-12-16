@@ -10,6 +10,7 @@ use App\Models\RentalApplication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AuditLogger;
+use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -17,10 +18,12 @@ use InvalidArgumentException;
 /**
  * Commissions: earned on a lease, approved or voided by the office.  [WP-62, D-37]
  *
- * The commission is the affiliate's rate of the lease's first month's rent,
- * taken as the lease's total contract rent (D-37, to be confirmed by the
- * client). The base and rate are copied onto the row, so later changes to
- * either never rewrite what was earned (AC-AFF-12, AC-AFF-16).
+ * A referral pays the affiliate's fixed amount, $250.00 unless the office set
+ * another (D-38, which replaced D-37's percentage of rent). The amount is
+ * copied onto the row when it is earned, so changing the affiliate's amount
+ * never rewrites a commission already recorded (AC-AFF-12). The office may
+ * adjust a pending commission before approving it; after that it is fixed
+ * (AC-AFF-16).
  */
 class CommissionService
 {
@@ -50,7 +53,7 @@ class CommissionService
             ->oldest('id')
             ->first();
 
-        if (! $referral || $referral->affiliate->commission_rate_bps === null) {
+        if (! $referral || $referral->affiliate->commission_amount === null) {
             return null;
         }
 
@@ -65,17 +68,12 @@ class CommissionService
             return null;
         }
 
-        $base = $lease->total_contract_rent;
-        $rate = (int) $referral->affiliate->commission_rate_bps;
-
         $commission = new AffiliateCommission;
         $commission->forceFill([
             'affiliate_id' => $referral->affiliate_id,
             'affiliate_referral_id' => $referral->id,
             'lease_id' => $lease->id,
-            'base_amount' => $base,
-            'rate_bps' => $rate,
-            'amount' => $base->prorate($rate, CommissionRate::MAX_BPS),
+            'amount' => $referral->affiliate->commission_amount,
             'status' => AffiliateCommission::STATUS_PENDING,
         ]);
 
@@ -92,6 +90,37 @@ class CommissionService
         ]);
 
         return $commission;
+    }
+
+    /**
+     * Change what a pending commission pays, before the office approves it:
+     * a fee agreed differently for this one client. Audited with the old and
+     * new amounts. An approved or void commission cannot be adjusted.
+     */
+    public function adjust(AffiliateCommission $commission, Money $amount): void
+    {
+        if ($commission->status !== AffiliateCommission::STATUS_PENDING) {
+            throw new InvalidArgumentException(
+                'Only a commission waiting for approval can be changed. Void this one and record the correction outside HUPM.'
+            );
+        }
+
+        if (! $amount->isPositive() || $amount->greaterThan(Money::fromString(AffiliateService::MAX_COMMISSION))) {
+            throw new InvalidArgumentException('A commission is more than $0.00 and no more than $10,000.00.');
+        }
+
+        $was = $commission->amount;
+
+        if ($was->toDecimalString() === $amount->toDecimalString()) {
+            return;
+        }
+
+        $commission->forceFill(['amount' => $amount])->save();
+
+        $this->audit->record('affiliate.commission.adjusted', $commission, [
+            'from' => $was->toDecimalString(),
+            'to' => $amount->toDecimalString(),
+        ]);
     }
 
     public function approve(AffiliateCommission $commission, User $actor): void
@@ -151,11 +180,5 @@ class CommissionService
             'amount' => $commission->amount->toDecimalString(),
             'reason' => $changes['void_reason'] ?? null,
         ]);
-    }
-
-    /** For display: "50%" of "$1,200.00". */
-    public static function describe(AffiliateCommission $c): string
-    {
-        return CommissionRate::toPercent($c->rate_bps).'% of '.$c->base_amount->format();
     }
 }

@@ -5,14 +5,16 @@ import StatusBadge from '@/Components/StatusBadge';
 import Alert from '@/Components/Alert';
 import FormField from '@/Components/FormField';
 import ConfirmDialog from '@/Components/ConfirmDialog';
+import Money from '@/Components/Money';
 import { AFFILIATE_STATUS, ACCOUNT_STATUS, CLIENT_STAGE, CLIENT_SOURCE } from './statuses';
 import AffiliateEarnings from './Earnings';
 
 /**
- * One affiliate.  [WP-60, D-37]
+ * One affiliate.  [WP-60, WP-63, D-37, D-38]
  *
- * Review of a public sign-up (approve at a rate, or reject), the login, and
- * suspension. Clients, commissions and withdrawals join this page in WP-61/62.
+ * Review of a public sign-up (approve at a fixed commission, or reject), the
+ * login, and suspension. Clients, commissions and withdrawals join this page
+ * in WP-61/62.
  */
 
 const button =
@@ -40,8 +42,9 @@ function Section({ title, children }) {
     );
 }
 
-function Review({ affiliate }) {
-    const approval = useForm({ commission_rate: '' });
+function Review({ affiliate, defaultCommission }) {
+    // Pre-filled with the standard fee from Settings; the office may change it.
+    const approval = useForm({ commission_amount: defaultCommission ?? '' });
     const rejection = useForm({ reason: '' });
     const [rejecting, setRejecting] = useState(false);
 
@@ -63,13 +66,13 @@ function Review({ affiliate }) {
                 className="max-w-md"
             >
                 <FormField
-                    label="Commission rate (%)"
+                    label="Commission per referral ($)"
                     inputMode="decimal"
-                    hint="A percentage of the first month's rent of each renter they refer who signs a lease, for example 50 or 12.5."
-                    value={approval.data.commission_rate}
-                    onChange={(e) => approval.setData('commission_rate', e.target.value)}
-                    error={approval.errors.commission_rate}
-                    maxLength={6}
+                    hint="A fixed amount, paid for each renter they refer who signs a lease. The standard fee is filled in; change it for this affiliate if you agreed another."
+                    value={approval.data.commission_amount}
+                    onChange={(e) => approval.setData('commission_amount', e.target.value)}
+                    error={approval.errors.commission_amount}
+                    maxLength={9}
                     required
                 />
                 <div className="flex flex-col gap-3 sm:flex-row">
@@ -122,6 +125,7 @@ export default function Show({
     paidByYear = [],
     commissions = [],
     withdrawals = [],
+    defaultCommission = null,
     flash = {},
     errors = {},
 }) {
@@ -163,9 +167,13 @@ export default function Show({
 
             <div className="mb-6 flex flex-wrap items-center gap-3">
                 <StatusBadge status={affiliate.status} label={status.label} tone={status.tone} />
-                {affiliate.commission_percent !== null && (
+                {affiliate.commission_amount !== null && (
                     <span className="text-base text-gray-700">
-                        Commission: <strong>{affiliate.commission_percent}%</strong> of the first month's rent
+                        Commission:{' '}
+                        <strong>
+                            <Money value={affiliate.commission_amount} />
+                        </strong>{' '}
+                        per referral
                     </span>
                 )}
                 <Link href={`/admin/affiliates/${affiliate.id}/edit`} className={`${secondary} ml-auto`}>
@@ -173,7 +181,7 @@ export default function Show({
                 </Link>
             </div>
 
-            {affiliate.status === 'pending' && <Review affiliate={affiliate} />}
+            {affiliate.status === 'pending' && <Review affiliate={affiliate} defaultCommission={defaultCommission} />}
 
             <Section title="Details">
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

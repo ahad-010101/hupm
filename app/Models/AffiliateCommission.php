@@ -10,9 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A commission earned on one referred client's lease.  [WP-62, D-37]
  *
- * Immutable except the decision columns (AC-AFF-16): the base, rate and amount
- * are a record of what was agreed when it was earned. Correcting one is a
- * void, not an edit.
+ * Immutable except the decision columns (AC-AFF-16). The amount is the
+ * affiliate's fixed fee when it was earned (D-38); the office may adjust it
+ * while the commission is pending, never once it is approved or void.
+ * Correcting a decided one is a void, not an edit.
  */
 class AffiliateCommission extends Model
 {
@@ -29,16 +30,20 @@ class AffiliateCommission extends Model
     protected function casts(): array
     {
         return [
-            'base_amount' => MoneyCast::class,
             'amount' => MoneyCast::class,
-            'rate_bps' => 'integer',
             'decided_at' => 'datetime',
         ];
     }
 
     protected function mutableAttributes(): array
     {
-        return ['status', 'decided_at', 'decided_by', 'void_reason'];
+        $decision = ['status', 'decided_at', 'decided_by', 'void_reason'];
+
+        // Judged on the status it had when loaded: once a commission is
+        // approved or void, what it pays is history.
+        return $this->getOriginal('status') === self::STATUS_PENDING
+            ? [...$decision, 'amount']
+            : $decision;
     }
 
     public function affiliate(): BelongsTo

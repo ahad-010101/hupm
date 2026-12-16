@@ -2,16 +2,17 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Domain\Affiliates\CommissionRate;
 use App\Http\Requests\BaseFormRequest;
 use App\Models\Affiliate;
+use App\Support\Money;
 
 /**
  * Affiliate create and update.  [WP-59, WP-60]
  *
- * An affiliate the admin adds is approved from the start, so it needs a rate.
- * On edit the rate is required once the affiliate is past review; a pending
- * sign-up gets its rate when it is approved.
+ * An affiliate the admin adds is approved from the start, so it needs the
+ * fixed amount a referral pays them (D-38). On edit the amount is required
+ * once the affiliate is past review; a pending sign-up gets its amount when it
+ * is approved.
  */
 class AffiliateRequest extends BaseFormRequest
 {
@@ -24,7 +25,7 @@ class AffiliateRequest extends BaseFormRequest
     public function rules(): array
     {
         $affiliate = $this->route('affiliate');
-        $needsRate = ! $affiliate instanceof Affiliate
+        $needsAmount = ! $affiliate instanceof Affiliate
             || in_array($affiliate->status, [Affiliate::STATUS_APPROVED, Affiliate::STATUS_SUSPENDED], true);
 
         return [
@@ -33,19 +34,36 @@ class AffiliateRequest extends BaseFormRequest
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'commission_rate' => [$needsRate ? 'required' : 'nullable', ...self::rateRules()],
+            'commission_amount' => [$needsAmount ? 'required' : 'nullable', ...self::amountRules()],
         ];
     }
 
-    /** @return array<int, mixed> */
-    public static function rateRules(): array
+    /**
+     * A commission amount: dollars and cents, more than zero, at most
+     * $10,000.00 (AffiliateService::MAX_COMMISSION). Shared by every form that
+     * sets one.
+     *
+     * @return list<string>
+     */
+    public static function amountRules(): array
     {
-        return ['regex:/^\d{1,3}(\.\d{1,2})?$/', function (string $attribute, mixed $value, \Closure $fail) {
-            if (is_string($value) && preg_match('/^\d{1,3}(\.\d{1,2})?$/', $value) === 1
-                && CommissionRate::fromPercentOrNull($value) === null) {
-                $fail('A commission rate cannot be more than 100%.');
-            }
-        }];
+        return ['numeric', 'gt:0', 'max:10000', 'decimal:0,2'];
+    }
+
+    /**
+     * Messages for amountRules(), under the given field name.
+     *
+     * @return array<string, string>
+     */
+    public static function amountMessages(string $field): array
+    {
+        return [
+            "{$field}.required" => 'Enter what a referral pays this affiliate, for example 250.00.',
+            "{$field}.numeric" => 'Enter the commission as an amount in dollars, for example 250.00.',
+            "{$field}.gt" => 'Enter a commission greater than $0.00.',
+            "{$field}.max" => 'A commission cannot be more than $10,000.00.',
+            "{$field}.decimal" => 'Enter the commission in dollars and cents, for example 250.00.',
+        ];
     }
 
     /** @return array<string, string> */
@@ -54,8 +72,7 @@ class AffiliateRequest extends BaseFormRequest
         return [
             'name.required' => 'Enter the affiliate\'s name.',
             'email.email' => 'Enter an email address the invitation can be sent to.',
-            'commission_rate.required' => 'Enter the commission rate, as a percentage of the first month\'s rent.',
-            'commission_rate.regex' => 'Enter the commission rate as a number, for example 50 or 12.5.',
+            ...self::amountMessages('commission_amount'),
         ];
     }
 
@@ -65,10 +82,10 @@ class AffiliateRequest extends BaseFormRequest
         return $this->safe()->only(['name', 'company', 'email', 'phone', 'notes']);
     }
 
-    public function rateBps(): ?int
+    public function commission(): ?Money
     {
-        $rate = $this->validated('commission_rate');
+        $amount = $this->validated('commission_amount');
 
-        return $rate === null || $rate === '' ? null : CommissionRate::fromPercent((string) $rate);
+        return $amount === null || $amount === '' ? null : Money::fromString((string) $amount);
     }
 }

@@ -49,7 +49,7 @@ beforeEach(function () {
     Queue::fake();
 
     $this->admin = User::factory()->create(['role' => 'admin']);
-    $this->affiliate = Affiliate::factory()->rate(5000)->create(['name' => 'Dana Reyes', 'email' => 'dana@reyes.test']);
+    $this->affiliate = Affiliate::factory()->commission('600.00')->create(['name' => 'Dana Reyes', 'email' => 'dana@reyes.test']);
     $this->affiliate->forceFill(['referral_code' => 'DANA2345'])->save();
     $this->user = User::factory()->create(['role' => User::ROLE_AFFILIATE, 'affiliate_id' => $this->affiliate->id]);
 });
@@ -106,15 +106,13 @@ function approvedCommission(): AffiliateCommission
 
 // --- Earning ----------------------------------------------------------------
 
-it('AC-AFF-12 records one pending commission at the rate of the first month\'s rent when a referred tenant\'s lease is created', function () {
+it('AC-AFF-12 records one pending commission of the affiliate\'s fixed amount when a referred tenant\'s lease is created', function () {
     leaseFor(referredTenant());
 
     $commission = AffiliateCommission::sole();
 
     expect($commission->affiliate_id)->toBe($this->affiliate->id)
         ->and($commission->status)->toBe(AffiliateCommission::STATUS_PENDING)
-        ->and($commission->base_amount->toDecimalString())->toBe('1200.00')
-        ->and($commission->rate_bps)->toBe(5000)
         ->and($commission->amount->toDecimalString())->toBe('600.00');
 
     expect(DB::table('audit_logs')->where('action', 'affiliate.commission.earned')->exists())->toBeTrue();
@@ -147,12 +145,24 @@ it('AC-AFF-12 earns once per client: a repeat call, an edit or a second lease ad
         ->and(AffiliateCommission::sole()->amount->toDecimalString())->toBe('600.00');
 });
 
-it('AC-AFF-12 keeps the rate it was earned at when the affiliate\'s rate changes later', function () {
+it('AC-AFF-12 keeps the amount it was earned at when the affiliate\'s amount changes later', function () {
     leaseFor(referredTenant());
-    $this->affiliate->forceFill(['commission_rate_bps' => 1000])->save();
+    $this->affiliate->forceFill(['commission_amount' => '100.00'])->save();
 
-    expect(AffiliateCommission::sole()->rate_bps)->toBe(5000)
-        ->and(AffiliateCommission::sole()->amount->toDecimalString())->toBe('600.00');
+    expect(AffiliateCommission::sole()->amount->toDecimalString())->toBe('600.00');
+});
+
+it('D-38 pays the same fixed amount whatever the rent', function () {
+    leaseFor(referredTenant(), ['total_contract_rent' => '1001.00', 'tenant_portion' => '1001.00']);
+
+    expect(AffiliateCommission::sole()->amount->toDecimalString())->toBe('600.00');
+});
+
+it('earns nothing while the affiliate has no commission amount', function () {
+    $this->affiliate->forceFill(['commission_amount' => null])->save();
+    leaseFor(referredTenant());
+
+    expect(AffiliateCommission::count())->toBe(0);
 });
 
 it('earns nothing for a draft lease until it is made active', function () {
@@ -177,14 +187,6 @@ it('earns nothing for a tenant nobody referred, or for a suspended affiliate', f
     expect(AffiliateCommission::count())->toBe(0);
 });
 
-it('rounds a fractional commission half up, in cents, without a float', function () {
-    $this->affiliate->forceFill(['commission_rate_bps' => 1250])->save();
-    leaseFor(referredTenant(), ['total_contract_rent' => '1001.00', 'tenant_portion' => '1001.00']);
-
-    // 12.5% of $1,001.00 is $125.125, which rounds to $125.13.
-    expect(AffiliateCommission::sole()->amount->toDecimalString())->toBe('125.13');
-});
-
 it('shows the client as leased once a commission stands', function () {
     leaseFor(referredTenant());
 
@@ -192,17 +194,67 @@ it('shows the client as leased once a commission stands', function () {
         ->assertInertia(fn ($page) => $page->where('clients.0.stage', 'leased'));
 });
 
-it('AC-AFF-16 refuses to edit a commission\'s amount, base or rate, or to delete it', function (string $column, mixed $value) {
+it('AC-AFF-16 refuses to change an approved or void commission\'s amount, or to delete any commission', function (string $status) {
     leaseFor(referredTenant());
     $commission = AffiliateCommission::sole();
 
-    expect(fn () => $commission->forceFill([$column => $value])->save())->toThrow(ImmutableRecordException::class);
     expect(fn () => $commission->fresh()->delete())->toThrow(ImmutableRecordException::class);
-})->with([
-    'amount' => ['amount', '999.00'],
-    'base' => ['base_amount', '5000.00'],
-    'rate' => ['rate_bps', 10000],
-]);
+
+    $commission->forceFill(['status' => $status])->save();
+
+    expect(fn () => $commission->fresh()->forceFill(['amount' => '999.00'])->save())->toThrow(ImmutableRecordException::class);
+    expect(fn () => $commission->fresh()->forceFill(['lease_id' => 999])->save())->toThrow(ImmutableRecordException::class);
+})->with(['approved' => ['approved'], 'void' => ['void']]);
+
+// --- Adjusting a pending commission (WP-63) ----------------------------------
+
+it('AC-AFF-17 lets the office change a pending commission\'s amount, audited with the old and new figures', function () {
+    leaseFor(referredTenant());
+    $commission = AffiliateCommission::sole();
+
+    $this->actingAs($this->admin)
+        ->patch("/admin/affiliate-commissions/{$commission->id}", ['amount' => '275.50'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Commission changed to $275.50.');
+
+    expect($commission->fresh()->amount->toDecimalString())->toBe('275.50')
+        ->and(app(EarningsCalculator::class)->summary($this->affiliate)['pending']->toDecimalString())->toBe('275.50');
+
+    $log = DB::table('audit_logs')->where('action', 'affiliate.commission.adjusted')->sole();
+    expect(json_decode($log->changes, true))->toMatchArray(['from' => '600.00', 'to' => '275.50']);
+});
+
+it('AC-AFF-17 refuses to change a commission once it is approved', function () {
+    $commission = approvedCommission();
+
+    $this->actingAs($this->admin)
+        ->patch("/admin/affiliate-commissions/{$commission->id}", ['amount' => '100.00'])
+        ->assertSessionHasErrors(['commission' => 'Only a commission waiting for approval can be changed. Void this one and record the correction outside HUPM.']);
+
+    expect($commission->fresh()->amount->toDecimalString())->toBe('600.00');
+});
+
+it('AC-AFF-17 refuses an amount that is not dollars and cents between $0.01 and $10,000.00', function (string $amount) {
+    leaseFor(referredTenant());
+    $commission = AffiliateCommission::sole();
+
+    $this->actingAs($this->admin)
+        ->patch("/admin/affiliate-commissions/{$commission->id}", ['amount' => $amount])
+        ->assertSessionHasErrors('amount');
+
+    expect($commission->fresh()->amount->toDecimalString())->toBe('600.00');
+})->with(['zero' => ['0'], 'negative' => ['-5'], 'too large' => ['10000.01'], 'fraction of a cent' => ['250.005'], 'words' => ['lots']]);
+
+it('AC-AFF-17 lets only an admin change a commission', function () {
+    leaseFor(referredTenant());
+    $commission = AffiliateCommission::sole();
+
+    $this->actingAs($this->user)
+        ->patch("/admin/affiliate-commissions/{$commission->id}", ['amount' => '1000.00'])
+        ->assertForbidden();
+
+    expect($commission->fresh()->amount->toDecimalString())->toBe('600.00');
+});
 
 // --- The office's decision ---------------------------------------------------
 
@@ -426,12 +478,13 @@ it('shows the affiliate their earnings and nothing about the tenant\'s lease bey
         ->where('minimum', '50.00')
         ->has('commissions', 1)
         ->where('commissions.0.amount', '600.00')
-        ->where('commissions.0.rate', '50')
+        ->missing('commissions.0.rate')
+        ->missing('commissions.0.base')
         ->where('commissions.0.client', 'Denise Carter'));
 
     $props = json_encode($response->viewData('page')['props']);
 
-    foreach (['tenant_portion', 'ha_portion', 'housing', 'unit', 'balance', 'ledger'] as $secret) {
+    foreach (['tenant_portion', 'ha_portion', 'contract_rent', '1200', 'housing', 'unit', 'balance', 'ledger'] as $secret) {
         expect(stripos($props, $secret))->toBeFalse("The affiliate's earnings mention {$secret}");
     }
 });

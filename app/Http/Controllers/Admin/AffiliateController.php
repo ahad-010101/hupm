@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Affiliates\AffiliateService;
-use App\Domain\Affiliates\CommissionRate;
 use App\Domain\Affiliates\EarningsCalculator;
 use App\Domain\Affiliates\ReferralService;
 use App\Domain\Auth\InvitationService;
@@ -59,7 +58,7 @@ class AffiliateController extends Controller
                 ->get()
                 ->map(fn (Affiliate $a) => [
                     ...$a->only(['id', 'name', 'company', 'email', 'phone', 'status', 'source']),
-                    'commission_percent' => $a->commissionPercent(),
+                    'commission_amount' => $a->commission_amount?->toDecimalString(),
                     // Null means no account has been created at all.
                     'account_status' => $a->user?->status,
                     'clients' => $a->referrals_count,
@@ -80,7 +79,7 @@ class AffiliateController extends Controller
                     'id', 'name', 'company', 'email', 'phone', 'notes', 'status', 'source',
                     'signup_note', 'rejection_reason', 'referral_code',
                 ]),
-                'commission_percent' => $affiliate->commissionPercent(),
+                'commission_amount' => $affiliate->commission_amount?->toDecimalString(),
                 'referral_link' => $affiliate->referral_code ? url('/apply?ref='.$affiliate->referral_code) : null,
                 'reviewed_at' => $affiliate->reviewed_at?->toIso8601String(),
                 'reviewed_by' => $affiliate->reviewer?->name,
@@ -88,6 +87,8 @@ class AffiliateController extends Controller
                 'account_status' => $affiliate->user?->status,
                 'is_deletable' => $affiliate->isDeletable(),
             ],
+            // [WP-63] Offered in the approval form; the office may change it.
+            'defaultCommission' => $this->affiliates->defaultCommission()->toDecimalString(),
             // [WP-61] Their clients, with the application each one led to.
             'clients' => $affiliate->referrals->sortByDesc('id')->values()->map(fn (AffiliateReferral $r) => [
                 'id' => $r->id,
@@ -114,8 +115,6 @@ class AffiliateController extends Controller
                     'client' => $c->referral?->name,
                     'lease_id' => $c->lease_id,
                     'lease_start' => $c->lease?->start_date?->toDateString(),
-                    'base' => $c->base_amount->toDecimalString(),
-                    'rate' => CommissionRate::toPercent($c->rate_bps),
                     'amount' => $c->amount->toDecimalString(),
                     'status' => $c->status,
                     'void_reason' => $c->void_reason,
@@ -140,14 +139,17 @@ class AffiliateController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Admin/Affiliates/Form', ['affiliate' => null]);
+        return Inertia::render('Admin/Affiliates/Form', [
+            'affiliate' => null,
+            'defaultCommission' => $this->affiliates->defaultCommission()->toDecimalString(),
+        ]);
     }
 
     public function store(AffiliateRequest $request): RedirectResponse
     {
         $affiliate = $this->affiliates->createApproved(
             $request->attributesForModel(),
-            (int) $request->rateBps(),
+            $request->commission(),
             $request->user(),
         );
 
@@ -161,14 +163,15 @@ class AffiliateController extends Controller
         return Inertia::render('Admin/Affiliates/Form', [
             'affiliate' => [
                 ...$affiliate->only(['id', 'name', 'company', 'email', 'phone', 'notes', 'status']),
-                'commission_rate' => $affiliate->commissionPercent(),
+                'commission_amount' => $affiliate->commission_amount?->toDecimalString(),
             ],
+            'defaultCommission' => $this->affiliates->defaultCommission()->toDecimalString(),
         ]);
     }
 
     public function update(AffiliateRequest $request, Affiliate $affiliate): RedirectResponse
     {
-        $this->affiliates->update($affiliate, $request->attributesForModel(), $request->rateBps());
+        $this->affiliates->update($affiliate, $request->attributesForModel(), $request->commission());
 
         return redirect()
             ->route('admin.affiliates.show', $affiliate)
@@ -192,14 +195,14 @@ class AffiliateController extends Controller
             ->with('status', 'Affiliate removed.');
     }
 
-    /** Approve a sign-up at a rate, and send the set-password link (AC-AFF-06). */
+    /** Approve a sign-up at a fixed commission, and send the set-password link (AC-AFF-06). */
     public function approve(ApproveAffiliateRequest $request, Affiliate $affiliate): RedirectResponse
     {
         if ($affiliate->status !== Affiliate::STATUS_PENDING) {
             return $this->back($affiliate, 'review', 'This sign-up has already been reviewed.');
         }
 
-        $this->affiliates->approve($affiliate, $request->rateBps(), $request->user());
+        $this->affiliates->approve($affiliate, $request->commission(), $request->user());
 
         return redirect()->route('admin.affiliates.show', $affiliate)->with('status', $affiliate->email
             ? "{$affiliate->name} is approved and has been sent a link to set their password."

@@ -1,9 +1,9 @@
 {{--
-    Become an affiliate.  [WP-60, D-37]
+    Become an affiliate.  [WP-60, WP-63, D-37, D-38]
 
     Plain server-side form, no JavaScript (D-05), with the contact form's two
     bot traps. A sign-up is a pending record and nothing more: the office
-    reviews it, sets the commission rate, and only then is a login created.
+    reviews it, confirms the commission, and only then is a login created.
 --}}
 @extends('public.layout')
 
@@ -15,7 +15,7 @@
 
     <p class="mt-4 max-w-prose text-lg text-gray-700">
         Know people looking for a home to rent? Refer them to {{ $company['name'] }}. When someone you
-        referred is approved and signs a lease, you earn a commission on their first month's rent.
+        referred is approved and signs a lease, you earn {{ $commission }}.
     </p>
 
     @if (session('status'))
@@ -31,8 +31,8 @@
 
             <ol class="mt-4 list-decimal space-y-3 pl-5 text-gray-700">
                 <li><strong>Sign up</strong> with the form on this page.</li>
-                <li><strong>We review your sign-up.</strong> If you are approved, the office sets your
-                    commission rate and emails you a link to set your password.</li>
+                <li><strong>We review your sign-up.</strong> If you are approved, the office confirms
+                    your commission per referral and emails you a link to set your password.</li>
                 <li><strong>Refer renters.</strong> Share your personal application link, or add the
                     people you refer in your dashboard.</li>
                 <li><strong>Earn.</strong> When someone you referred is approved and signs a lease, the

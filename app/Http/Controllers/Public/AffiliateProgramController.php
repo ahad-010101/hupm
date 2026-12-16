@@ -23,6 +23,8 @@ class AffiliateProgramController extends Controller
     {
         return view('public.affiliate-program', [
             'open' => $this->affiliates->registrationOpen(),
+            // [WP-63] The standard fee, so a prospective affiliate knows what a referral is worth.
+            'commission' => $this->affiliates->defaultCommission()->format(),
             'startedAt' => time(),
         ]);
     }

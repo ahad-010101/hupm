@@ -235,7 +235,7 @@ it('shows the referral link and the counts by stage on the overview', function (
         ->assertInertia(fn ($page) => $page
             ->component('Affiliate/Dashboard')
             ->where('affiliate.referral_link', url('/apply?ref=DANA2345'))
-            ->where('affiliate.commission_percent', '50')
+            ->where('affiliate.commission_amount', '250.00')
             ->where('stages.referred', 1)
             ->where('stages.applied', 0));
 });

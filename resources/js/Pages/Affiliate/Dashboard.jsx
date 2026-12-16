@@ -33,9 +33,12 @@ export default function Dashboard({ affiliate, stages = {}, earnings = null }) {
                     <h2 className="text-lg font-semibold text-gray-900">Your referral link</h2>
                     <p className="mt-1 text-base text-gray-700">
                         Share this link. Anyone who applies to rent through it is credited to you
-                        {affiliate.commission_percent !== null && (
+                        {affiliate.commission_amount !== null && (
                             <>
-                                , and you earn <strong>{affiliate.commission_percent}%</strong> of their first month's rent
+                                , and you earn{' '}
+                                <strong>
+                                    <Money value={affiliate.commission_amount} />
+                                </strong>{' '}
                                 when they sign a lease
                             </>
                         )}

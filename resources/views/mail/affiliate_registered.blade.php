@@ -14,6 +14,6 @@
         <a href="{{ $url }}" style="display:inline-block; background:#0d7d72; color:#ffffff; text-decoration:none; padding:12px 20px; border-radius:6px; font-weight:600;">Review the sign-up</a>
     </p>
     <p style="margin:16px 0 0; font-size:14px; color:#6b7280;">
-        Approving sets their commission rate and emails them a link to set their password.
+        Approving sets what a referral pays them and emails them a link to set their password.
     </p>
 @endsection

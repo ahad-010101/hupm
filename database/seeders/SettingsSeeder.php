@@ -77,7 +77,9 @@ class SettingsSeeder extends Seeder
             ['applications.retention_days', '', 'string', true,
                 'WP-58. Days a declined or withdrawn application is kept before deletion. Blank means never (client decision, 2026-11-30).'],
 
-            // ── Affiliate programme (WP-60…62, D-37) ────────────────────────
+            // ── Affiliate programme (WP-60…63, D-37, D-38) ──────────────────
+            ['affiliates.default_commission', '250.00', 'string', false,
+                'WP-63, D-38. The fixed amount a referral pays, offered when an affiliate is approved. The office can set a different amount for each affiliate.'],
             ['affiliates.registration_open', 'true', 'bool', false,
                 'WP-60. Whether /affiliate-program takes new affiliate sign-ups. Off shows a closed page.'],
             ['affiliates.minimum_withdrawal', '50.00', 'string', false,

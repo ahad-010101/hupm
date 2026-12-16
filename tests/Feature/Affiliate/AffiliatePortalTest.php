@@ -71,7 +71,7 @@ it('AC-AFF-03 sends nothing but the affiliate\'s own name, rate and referral lin
             ->where('affiliate', [
                 'name' => 'Dana Reyes',
                 'company' => 'Reyes Leasing',
-                'commission_percent' => '50',
+                'commission_amount' => '250.00',
                 'referral_link' => url('/apply?ref='.$this->affiliate->referral_code),
             ])
             ->missing('tenants')

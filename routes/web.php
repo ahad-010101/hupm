@@ -323,6 +323,8 @@ Route::middleware(['auth', 'throttle:authenticated'])->group(function () {
         }
         // [WP-62] Commissions are the office's decision; withdrawals are paid
         // outside HUPM and recorded here.
+        Route::patch('affiliate-commissions/{commission}', [AffiliateCommissionController::class, 'adjust'])
+            ->whereNumber('commission')->name('affiliate-commissions.adjust');
         Route::post('affiliate-commissions/{commission}/approve', [AffiliateCommissionController::class, 'approve'])
             ->whereNumber('commission')->name('affiliate-commissions.approve');
         Route::post('affiliate-commissions/{commission}/void', [AffiliateCommissionController::class, 'void'])
