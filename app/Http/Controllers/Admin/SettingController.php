@@ -70,6 +70,9 @@ class SettingController extends Controller
                     'gated' => (bool) $row->is_gated,
                     'confirmed_at' => $row->confirmed_at,
                     'confirmed_by' => $row->confirmed_by,
+                    // [D-39] A decision nobody has answered yet: its Save stays
+                    // available even unchanged, because saving it is the answer.
+                    'needs_answer' => (bool) $row->is_gated && $row->confirmed_at === null,
                     'updated_at' => $row->updated_at,
                 ];
             })
@@ -92,6 +95,11 @@ class SettingController extends Controller
      * A key the catalogue does not describe is refused outright. Settings are a
      * small known set; anything else arriving from a form is a bug or an
      * attack, not a new preference.
+     *
+     * [D-39] Saving a gated decision also records it as answered, changed or
+     * not: the screen has one Save button rather than a separate "agreed with
+     * the client" step. Go-live still blocks until every gated setting has
+     * been saved or confirmed by somebody, and the audit log says who.
      */
     public function update(Request $request): RedirectResponse
     {
@@ -112,21 +120,32 @@ class SettingController extends Controller
             ]);
         }
 
-        $was = (string) DB::table('settings')->where('key', $key)->value('value');
+        $row = DB::table('settings')->where('key', $key)->first(['value', 'is_gated', 'confirmed_at']);
+        $was = (string) $row?->value;
+        $answers = (bool) $row?->is_gated && $row->confirmed_at === null;
+        $label = $this->catalogue->describe($key)['label'];
 
-        if ($was === $value) {
+        if ($was !== $value) {
+            $this->settings->set($key, $value);
+
+            $this->audit->record('setting.changed', null, [
+                'key' => $key,
+                'from' => $was,
+                'to' => $value,
+            ]);
+        }
+
+        if ($answers) {
+            $this->settings->confirm($key, $request->user()->id);
+
+            $this->audit->record('setting.confirmed', null, ['key' => $key, 'value' => $value]);
+        }
+
+        if ($was === $value && ! $answers) {
             return back()->with('status', 'That is already the setting.');
         }
 
-        $this->settings->set($key, $value);
-
-        $this->audit->record('setting.changed', null, [
-            'key' => $key,
-            'from' => $was,
-            'to' => $value,
-        ]);
-
-        return back()->with('status', $this->catalogue->describe($key)['label'].' updated.');
+        return back()->with('status', $label.' saved.');
     }
 
     /**

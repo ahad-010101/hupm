@@ -141,11 +141,48 @@ it('will not invent a setting that does not exist', function () {
 });
 
 it('says so rather than writing an audit row when nothing changed', function () {
+    // Not a gated decision, so saving it unchanged answers nothing.
     $this->actingAs($this->admin)
-        ->patch('/admin/settings', ['key' => 'delinquency.trigger_day', 'value' => '5'])
+        ->patch('/admin/settings', ['key' => 'affiliates.referral_cookie_days', 'value' => '30'])
         ->assertSessionHas('status', fn (string $s) => str_contains($s, 'already'));
 
     expect(DB::table('audit_logs')->where('action', 'setting.changed')->count())->toBe(0);
+});
+
+it('D-39 records a gated decision as answered when it is saved unchanged', function () {
+    expect($this->settings->unconfirmedGatedKeys())->toContain('delinquency.trigger_day');
+
+    $this->actingAs($this->admin)
+        ->patch('/admin/settings', ['key' => 'delinquency.trigger_day', 'value' => '5'])
+        ->assertSessionHas('status', 'Days past due before Management Review saved.');
+
+    $row = DB::table('settings')->where('key', 'delinquency.trigger_day')->first();
+
+    expect($row->value)->toBe('5')
+        ->and($row->confirmed_by_user_id)->toBe($this->admin->id)
+        ->and($this->settings->unconfirmedGatedKeys())->not->toContain('delinquency.trigger_day')
+        ->and(DB::table('audit_logs')->where('action', 'setting.changed')->count())->toBe(0)
+        ->and(DB::table('audit_logs')->where('action', 'setting.confirmed')->count())->toBe(1);
+});
+
+it('D-39 records a gated decision as answered when it is changed', function () {
+    $this->actingAs($this->admin)
+        ->patch('/admin/settings', ['key' => 'delinquency.trigger_day', 'value' => '10'])
+        ->assertSessionHasNoErrors();
+
+    expect($this->settings->unconfirmedGatedKeys())->not->toContain('delinquency.trigger_day')
+        ->and(DB::table('audit_logs')->where('action', 'setting.changed')->count())->toBe(1)
+        ->and(DB::table('audit_logs')->where('action', 'setting.confirmed')->count())->toBe(1);
+});
+
+it('D-39 tells the screen which settings still need an answer', function () {
+    $this->actingAs($this->admin)->get('/admin/settings')
+        ->assertInertia(function ($page) {
+            $rows = collect($page->toArray()['props']['settings'])->keyBy('key');
+
+            expect($rows['delinquency.trigger_day']['needs_answer'])->toBeTrue()
+                ->and($rows['company.name']['needs_answer'])->toBeFalse();
+        });
 });
 
 /*
